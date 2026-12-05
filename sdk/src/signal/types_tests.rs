@@ -6,6 +6,18 @@ use super::{
 };
 use crate::{Decimal, FromSettings, StrategyError};
 
+#[test]
+fn a_request_round_trips_multiple_secret_headers() -> Result<(), serde_json::Error> {
+    let encoded = r#"{"method":"Get","url":"https://example.com/value","headers":[],"body":null,"auth":[
+        {"secret":"api_key","header":"Authorization","prefix":"Bearer "},
+        {"secret":"access_id","header":"CF-Access-Client-Id","prefix":""},
+        {"secret":"access_secret","header":"CF-Access-Client-Secret","prefix":""}
+    ]}"#;
+    let request: HttpRequest = serde_json::from_str(encoded)?;
+    assert_eq!(serde_json::to_value(request)?, serde_json::from_str::<serde_json::Value>(encoded)?);
+    Ok(())
+}
+
 enum FakeSource {
     ReadOnce,
     AlwaysNeed,
@@ -51,7 +63,7 @@ impl SignalSource for FakeSource {
                     url: "https://example.com/value".into(),
                     headers: vec![],
                     body: None,
-                    auth: None,
+                    auth: vec![],
                 })]))
             }
             (Self::ReadOnce, _) => Err("expected one HTTP response".into()),
