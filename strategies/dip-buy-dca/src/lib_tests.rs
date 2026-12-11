@@ -263,3 +263,47 @@ fn profile_exposes_paper_loss_stop_and_btc_preset_sizing() {
             .is_err()
     );
 }
+
+#[test]
+fn entry_and_exit_client_ids_are_decimal_u64() {
+    let settings = DipBuyDcaSettings {
+        dip_pct: d("3"),
+        interval_hours: 0,
+        buy_usd: d("100"),
+        max_usd: d("200"),
+        take_profit_pct: d("4"),
+        stop_loss_pct: d("0"),
+        cooldown_mins: 60,
+        ..Default::default()
+    };
+    let mut sim = host_with(settings, "99.9", "100.1");
+    sim.strategy.warm_up(Warmup::Loaded {
+        candles: vec![Candle {
+            open_ms: START - MS_PER_HOUR,
+            open: d("100"),
+            high: d("105"),
+            low: d("99"),
+            close: d("100"),
+            volume: d("10"),
+        }],
+        source: "test".into(),
+        now_ms: START,
+    });
+    let sent = sim.start().unwrap();
+    let entries = placed(&sent);
+    assert_eq!(entries.len(), 1);
+    let entry_cid = entries[0].client_id.as_deref().expect("entry client_id");
+    assert!(entry_cid.parse::<u64>().is_ok(), "non-u64 entry client_id: {entry_cid}");
+    assert!(bb_strategy_support::is_own(entry_cid));
+
+    sim.send(&fill_of(entries[0]));
+    sim.market.main_mut().unwrap().avg_entry = Some(d("100"));
+    sim.market.set_book(Some(book("104.9", "105.1", "10")));
+    let exit_sent = sim.send(&book_event());
+    let exits = placed(&exit_sent);
+    assert_eq!(exits.len(), 1);
+    let exit_cid = exits[0].client_id.as_deref().expect("exit client_id");
+    assert!(exit_cid.parse::<u64>().is_ok(), "non-u64 exit client_id: {exit_cid}");
+    assert!(bb_strategy_support::is_own(exit_cid));
+    assert_ne!(entry_cid, exit_cid);
+}
