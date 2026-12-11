@@ -144,4 +144,34 @@ fn exits_on_stop_loss_and_time_stop() {
     assert_eq!(placed(&ts).len(), 1);
     assert!(placed(&ts)[0].reduce_only);
     assert_eq!(sim.strategy.report().headline(), "Exiting SOL-USD scalp (time stop)");
+    let ts_cid = placed(&ts)[0].client_id.as_deref().expect("exit client_id");
+    assert!(ts_cid.parse::<u64>().is_ok(), "non-u64 exit client_id: {ts_cid}");
+}
+
+#[test]
+fn entry_client_id_is_decimal_u64() {
+    let mut sim = host_with(
+        WickScalpSettings {
+            ma_period: 5,
+            wick_pct: d("1"),
+            trade_usd: d("100"),
+            stop_loss_pct: d("1"),
+            ..Default::default()
+        },
+        "99.95",
+        "100.05",
+    );
+    sim.strategy.warm_up(Warmup::Loaded {
+        candles: warm_candles(5, "100"),
+        source: "test".into(),
+        now_ms: START,
+    });
+    sim.start().unwrap();
+    sim.market.set_book(Some(book("98.45", "98.55", "100")));
+    let sent = sim.send(&on_bullet(SYM, MarketEvent::Book));
+    let orders = placed(&sent);
+    assert_eq!(orders.len(), 1);
+    let cid = orders[0].client_id.as_deref().expect("entry client_id");
+    assert!(cid.parse::<u64>().is_ok(), "non-u64 entry client_id: {cid}");
+    assert!(bb_strategy_support::is_own(cid));
 }

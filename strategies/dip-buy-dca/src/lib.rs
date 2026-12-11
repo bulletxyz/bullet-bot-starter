@@ -20,6 +20,7 @@ use bb_strategy_sdk::{
     Preset, Profile, ReportField, Risk, RiskLevel, Setting, SettingSpec, Side, StrategyAdapter,
     StrategyError, StrategyReport, Tier, ValidateConfig, View, Warmup,
 };
+use bb_strategy_support::ClientIdIssuer;
 use bb_strategy_support::ioc::{MAX_IOC_BPS_FROM_MID, capped_ioc_price, two_sided_mid};
 use rust_decimal::RoundingStrategy;
 use serde::{Deserialize, Serialize};
@@ -318,7 +319,7 @@ struct PendingEntry {
 pub struct DipBuyDca {
     settings: DipBuyDcaSettings,
     started_ms: u64,
-    next_id: u64,
+    client_ids: ClientIdIssuer,
     /// Closed 1-hour bar highs, oldest first, at most `lookback_hours`.
     closed_highs: VecDeque<Decimal>,
     /// Current live 1-hour bar `(bar_open_ms, high)`.
@@ -344,7 +345,7 @@ impl DipBuyDca {
         Ok(Self {
             settings,
             started_ms: 0,
-            next_id: 0,
+            client_ids: ClientIdIssuer::session_seeded(),
             closed_highs: VecDeque::new(),
             live_bar: None,
             last_mid: None,
@@ -362,9 +363,8 @@ impl DipBuyDca {
         })
     }
 
-    fn next_client_id(&mut self, tag: &str) -> String {
-        self.next_id = self.next_id.saturating_add(1);
-        format!("dca-{}-{}-{}", tag, self.started_ms, self.next_id)
+    fn next_client_id(&mut self) -> String {
+        self.client_ids.issue()
     }
 
     fn push_closed_high(&mut self, high: Decimal) {
@@ -518,7 +518,7 @@ impl DipBuyDca {
             }));
         }
         self.closing = Some(closing);
-        let client_id = self.next_client_id("exit");
+        let client_id = self.next_client_id();
         out.push(Intent::on(
             BULLET,
             ExchangeIntent::Place(NewOrder {
@@ -656,11 +656,7 @@ impl DipBuyDca {
         let Some(price) = round_price(raw_price, Side::Buy, market.facts.tick_size) else {
             return Vec::new();
         };
-        let tag = match kind {
-            BuyKind::Dip => "dip",
-            BuyKind::Dca => "dca",
-        };
-        let client_id = self.next_client_id(tag);
+        let client_id = self.next_client_id();
         self.pending_entry =
             Some(PendingEntry { client_id: client_id.clone(), kind, sent_ms: view.now_ms });
         vec![Intent::on(
@@ -802,6 +798,7 @@ impl StrategyAdapter for DipBuyDca {
     fn start(&mut self, view: &View<'_>) -> Result<Vec<Intent>, StrategyError> {
         self.started_ms = view.now_ms;
         self.now_ms = view.now_ms;
+        self.client_ids = ClientIdIssuer::own(view.now_ms);
         let mut out = vec![Intent::Notify(Alert::Resolve { key: ALERT_CLOSE.into() })];
         out.extend(self.evaluate(view, false));
         Ok(out)

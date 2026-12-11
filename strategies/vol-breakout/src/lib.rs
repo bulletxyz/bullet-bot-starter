@@ -17,6 +17,7 @@ use bb_strategy_sdk::{
     MarketView, NewOrder, OrderBook, OrderStatus, OrderType, Range, ReportField, SettingKind,
     SettingSpec, Side, StrategyAdapter, StrategyError, StrategyReport, Tier, View, Warmup,
 };
+use bb_strategy_support::ClientIdIssuer;
 use bb_strategy_support::ioc::{MAX_IOC_BPS_FROM_MID, capped_ioc_price, two_sided_mid};
 use rust_decimal::RoundingStrategy;
 use serde::{Deserialize, Serialize};
@@ -196,8 +197,7 @@ struct PendingEntry {
 pub struct VolBreakout {
     settings: VolBreakoutSettings,
     interval: CandleInterval,
-    started_ms: u64,
-    next_id: u64,
+    client_ids: ClientIdIssuer,
     bars: VecDeque<BarRange>,
     live_bar: Option<(u64, BarRange)>,
     last_mid: Option<Decimal>,
@@ -220,8 +220,7 @@ impl VolBreakout {
         Ok(Self {
             settings,
             interval,
-            started_ms: 0,
-            next_id: 0,
+            client_ids: ClientIdIssuer::session_seeded(),
             bars: VecDeque::new(),
             live_bar: None,
             last_mid: None,
@@ -238,9 +237,8 @@ impl VolBreakout {
         })
     }
 
-    fn next_client_id(&mut self, tag: &str) -> String {
-        self.next_id = self.next_id.saturating_add(1);
-        format!("brk-{}-{}-{}", tag, self.started_ms, self.next_id)
+    fn next_client_id(&mut self) -> String {
+        self.client_ids.issue()
     }
 
     fn push_bar(&mut self, bar: BarRange) {
@@ -392,7 +390,7 @@ impl VolBreakout {
             }));
         }
         self.closing = Some(closing);
-        let client_id = self.next_client_id("exit");
+        let client_id = self.next_client_id();
         out.push(Intent::on(
             BULLET,
             ExchangeIntent::Place(NewOrder {
@@ -506,7 +504,7 @@ impl VolBreakout {
         let Some(price) = round_price(raw_price, side, market.facts.tick_size) else {
             return Vec::new();
         };
-        let client_id = self.next_client_id(if side == Side::Buy { "long" } else { "short" });
+        let client_id = self.next_client_id();
         self.pending_entry =
             Some(PendingEntry { client_id: client_id.clone(), sent_ms: view.now_ms });
         vec![Intent::on(
@@ -602,7 +600,7 @@ impl StrategyAdapter for VolBreakout {
     type Report = VolBreakoutReport;
 
     fn start(&mut self, view: &View<'_>) -> Result<Vec<Intent>, StrategyError> {
-        self.started_ms = view.now_ms;
+        self.client_ids = ClientIdIssuer::own(view.now_ms);
         let mut out = vec![Intent::Notify(Alert::Resolve { key: ALERT_CLOSE.into() })];
         out.extend(self.evaluate(view, false));
         Ok(out)
