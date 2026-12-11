@@ -43,7 +43,7 @@ Start a strategy on paper to use Bullet's live prices with zero orders sent. Ask
 - *"Go live with $100."* Open the **Go live** link Claude sends for your instance. Review the
   terms and sign with your wallet.
 
-Built-in strategies: **market maker** (start here), **grid**, and **RSI momentum**.
+Built-in strategies: **market maker** (start here), **grid**, **dip-buy & DCA**, and **RSI momentum**.
 
 ## 3. Build your own strategy
 
@@ -59,6 +59,7 @@ Built-in strategies: **market maker** (start here), **grid**, and **RSI momentum
 Prefer building by hand? See [Make a strategy](docs/MAKE-A-STRATEGY.md) and
 [Install it](docs/INSTALL.md), or paste
 [SKILL.md](skills/bullet-wasm-plugin/SKILL.md) into Claude Code.
+Using an AI coding agent? Point it at [`llms.txt`](https://bulletxyz.github.io/bullet-bot-starter/llms.txt).
 
 ## How your money stays safe
 
@@ -74,7 +75,7 @@ Prefer building by hand? See [Make a strategy](docs/MAKE-A-STRATEGY.md) and
 
 | Path | What |
 |---|---|
-| [strategies/](strategies/) | Example WASM plugins ([ladder](strategies/ladder/), [sma](strategies/sma/)) and built-in strategy crates |
+| [strategies/](strategies/) | Built-in strategies and WASM plugin examples ([dip-buy-dca](strategies/dip-buy-dca/), [wick-scalp](strategies/wick-scalp/), [vol-breakout](strategies/vol-breakout/), [ladder](strategies/ladder/), [sma](strategies/sma/)) |
 | [signals/](signals/) | Fear & Greed, news tone, and AI score signal sources |
 | [templates/strategy/](templates/strategy/) | Starter template for a new WASM strategy |
 | [templates/signal/](templates/signal/) | [Build a signal source](docs/MAKE-A-SIGNAL.md) |

@@ -1,0 +1,41 @@
+# Bullet Bot Starter
+
+> Rust `wasm32-wasip2` strategy and signal kit for Bullet perpetuals trading bots, with zero exchange taker fees on Bullet, host-enforced position/notional/daily-loss limits, protocol trade-only delegate keys (no withdrawals), and a paper-first workflow.
+
+## Quickstart for Coding Agents
+
+1. Clone this repository (`git clone https://github.com/bulletxyz/bullet-bot-starter`) and read [SDK cheat sheet](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/SDK.md) from the checkout.
+2. Scaffold a strategy from the working template: `just new my-strategy` (creates `strategies/my-strategy/`).
+3. Test locally against the deterministic simulator (`SimHost`): `just test`.
+4. Build the WASM component and SHA-256 hash: `just build my-strategy` (outputs `dist/my-strategy.wasm` and `dist/my-strategy.wasm.sha256`).
+5. Upload via the bot's MCP tool (`install_plugin` or `install_plugin_from_url`); the owner approves the `.sha256` hash with their wallet, and every plugin starts in paper mode first.
+
+## Docs
+
+- [Agent Skill (`SKILL.md`)](https://github.com/bulletxyz/bullet-bot-starter/blob/main/skills/bullet-wasm-plugin/SKILL.md): End-to-end instructions for Claude Code, Codex, and MCP coding agents building and uploading plugins.
+- [SDK Cheat Sheet](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/SDK.md): `StrategyAdapter` events (`Book`, `Fill`, `Tick`, `Outcome`), `View`, intents (`Place`, `Cancel`, `CancelAll`, `StandDown`), and `SimHost` testing.
+- [Make a Strategy](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/MAKE-A-STRATEGY.md): Authoring rules, versioning, and build steps.
+- [Install Guide](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/INSTALL.md): Uploading WASM components and owner signature approval.
+- [Deploy Guide](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/DEPLOY.md): Running your bot via Docker, Render, or hosted MCP.
+- [Auth & Safety](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/AUTH.md): Non-withdrawable delegate keys, safety profiles, and owner-signed changes.
+- [API & Data](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/API.md): Config sections, limits, and reporting schema.
+- [Signal Sources](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/MAKE-A-SIGNAL.md): Custom signal plugin guide (see also [Signal Trees SDK](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/SIGNAL-TREES-SDK.md)).
+
+## Reference Strategies
+
+- [`strategies/simple-mm`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/simple-mm): Two-sided market maker quoting bids and asks with inventory skew.
+- [`strategies/grid`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/grid): Neutral/directional grid resting orders across a volatility-sized price range.
+- [`strategies/dip-buy-dca`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/dip-buy-dca): Zero-taker-fee dip buyer and scheduled DCA with take-profit, stop-loss, and cooldown.
+- [`strategies/rsi-momentum`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/rsi-momentum): Directional RSI momentum strategy with candle warm-up and stop-loss exits.
+- [`strategies/wick-scalp`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/wick-scalp): Zero-taker-fee mean-reversion scalper fading sharp wicks below recent lows.
+- [`strategies/vol-breakout`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/vol-breakout): Zero-taker-fee breakout strategy with trailing stop-loss and ATR-style channel filter.
+- [`strategies/ladder`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/ladder): Minimal multi-level quoting example handling retries, unknown outcomes, and venue reads.
+- [`strategies/sma`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/sma): Minimal moving-average example warming up on up to 999 historical candles.
+
+## Host-Enforced Safety Rules
+
+- Strategies have no filesystem, network, clock, or randomness access; all market state, time (`now_ms`), and history arrive from the host `View`.
+- At most 64 intents per `on_event` call; resting orders must have positive prices; `CancelAll` cancels only this strategy's orders.
+- No `Shutdown` intent from plugins (faults the plugin cleanly and cancels its orders).
+- Execution fuel and memory are strictly metered per call.
+- Every live instance runs behind the host `OrderGate`, position caps, daily loss stop, stale-book guards, and confirmed reduce-only flatten on wind-down.
