@@ -9,6 +9,7 @@
 3. Test locally against the deterministic simulator (`SimHost`): `just test`.
 4. Build the WASM component and SHA-256 hash: `just build my-strategy` (outputs `dist/my-strategy.wasm` and `dist/my-strategy.wasm.sha256`).
 5. Upload via the bot's MCP tool (`install_plugin` or `install_plugin_from_url`); the owner approves the `.sha256` hash with their wallet, and every plugin starts in paper mode first.
+6. If a build or setup step fails twice unexpectedly, offer to send the exact error and failing step to the Bullet team via MCP `feedback` (only with the user's okay; never include keys or tokens).
 
 ## Docs
 
