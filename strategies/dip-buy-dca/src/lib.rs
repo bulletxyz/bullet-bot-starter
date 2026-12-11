@@ -9,13 +9,16 @@
 //!   `-stop_loss_pct`% from average entry, retrying cleanly until flat.
 //! - Every IOC price is bounded within [`MAX_IOC_BPS_FROM_MID`] of two-sided mid.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
+use bb_strategy_sdk::param_spec::{ParamSpec, Range as ParamRange, whole};
+use bb_strategy_sdk::profile::{Amounts, PresetMarket, money, pct, text};
 use bb_strategy_sdk::{
-    Alert, BULLET, CandleInterval, Decimal, Describe, Descriptor, Event, ExchangeIntent,
-    ExchangeNeed, FromSettings, HistoryNeed, Intent, Loosening, MAX_FIELD_TEXT, MarketEvent,
-    MarketView, NewOrder, OrderBook, OrderStatus, OrderType, Range, ReportField, SettingSpec, Side,
-    StrategyAdapter, StrategyError, StrategyReport, Tier, View, Warmup,
+    About, Alert, BULLET, CandleInterval, Decimal, Describe, Descriptor, Event, ExchangeIntent,
+    ExchangeNeed, ExchangeRole, Featured, FromSettings, HistoryNeed, Intent, Loosening,
+    MAX_FIELD_TEXT, MarketEvent, MarketView, Needs, NewOrder, OrderBook, OrderStatus, OrderType,
+    Preset, Profile, ReportField, Risk, RiskLevel, Setting, SettingSpec, Side, StrategyAdapter,
+    StrategyError, StrategyReport, Tier, ValidateConfig, View, Warmup,
 };
 use bb_strategy_support::ioc::{MAX_IOC_BPS_FROM_MID, capped_ioc_price, two_sided_mid};
 use rust_decimal::RoundingStrategy;
@@ -42,6 +45,9 @@ const HUNDRED: Decimal = Decimal::ONE_HUNDRED;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DipBuyDcaSettings {
+    /// Bullet perp market to trade (e.g. `"BTC-USD"`, `"SOL-USD"`, `"XAU-USD"`).
+    #[serde(default = "default_symbol")]
+    pub symbol: String,
     /// Buy when price drops this % below the rolling high (`0` = scheduled DCA only).
     #[serde(default = "default_dip_pct")]
     pub dip_pct: Decimal,
@@ -71,6 +77,9 @@ pub struct DipBuyDcaSettings {
     pub slippage_bps: Decimal,
 }
 
+fn default_symbol() -> String {
+    "BTC-USD".into()
+}
 fn default_dip_pct() -> Decimal {
     Decimal::new(25, 1) // 2.5%
 }
@@ -102,6 +111,7 @@ fn default_slippage_bps() -> Decimal {
 impl Default for DipBuyDcaSettings {
     fn default() -> Self {
         Self {
+            symbol: default_symbol(),
             dip_pct: default_dip_pct(),
             interval_hours: default_interval_hours(),
             buy_usd: default_buy_usd(),
@@ -118,6 +128,9 @@ impl Default for DipBuyDcaSettings {
 impl DipBuyDcaSettings {
     /// Checks all parameter bounds before the strategy starts.
     pub fn validate(&self) -> Result<(), StrategyError> {
+        if self.symbol.trim().is_empty() {
+            return Err(StrategyError("dip-buy-dca: symbol must not be empty".into()));
+        }
         if self.dip_pct < Decimal::ZERO || self.dip_pct > Decimal::from(50) {
             return Err(StrategyError("dip-buy-dca: dip_pct must be between 0 and 50".into()));
         }
@@ -162,6 +175,98 @@ impl DipBuyDcaSettings {
         }
         Ok(())
     }
+}
+
+impl ValidateConfig for DipBuyDcaSettings {
+    fn validate(&self) -> Result<(), String> {
+        Self::validate(self).map_err(|e| e.0)
+    }
+}
+
+/// Every `[strategies.dip-buy-dca]` setting, with guarded and hard ranges for `bb-config`.
+#[must_use]
+pub fn settings() -> Vec<Setting> {
+    vec![
+        Setting::of(
+            ParamSpec::text("symbol", "BTC-USD", "Bullet perp market to trade.")
+                .tier(Tier::Structural),
+        )
+        .required(),
+        Setting::of(ParamSpec::decimal(
+            "dip_pct",
+            default_dip_pct(),
+            ParamRange::new(Decimal::ZERO, whole(15)),
+            ParamRange::new(Decimal::ZERO, whole(50)),
+            "Buy when price drops this % below the rolling high (0 = DCA only).",
+        )),
+        Setting::of(ParamSpec::int(
+            "interval_hours",
+            default_interval_hours(),
+            ParamRange::whole(0, 168),
+            ParamRange::whole(0, MAX_INTERVAL_HOURS),
+            "Scheduled DCA buy interval in hours (0 = dip-buy only).",
+        )),
+        Setting::of(
+            ParamSpec::decimal(
+                "buy_usd",
+                default_buy_usd(),
+                ParamRange::whole(1, 500),
+                ParamRange::whole(1, 100_000),
+                "Dollar size of each dip-buy or DCA order.",
+            )
+            .tier(Tier::Limit)
+            .loosening(Loosening::Up),
+        ),
+        Setting::of(ParamSpec::decimal(
+            "take_profit_pct",
+            default_take_profit_pct(),
+            ParamRange::new(Decimal::ZERO, whole(50)),
+            ParamRange::new(Decimal::ZERO, whole(500)),
+            "Close full position when up this % from average entry (0 = hold).",
+        )),
+        Setting::of(
+            ParamSpec::decimal(
+                "stop_loss_pct",
+                default_stop_loss_pct(),
+                ParamRange::new(Decimal::new(5, 1), whole(10)),
+                ParamRange::new(Decimal::ZERO, whole(94)),
+                "Close full position when down this % from average entry (0 = off).",
+            )
+            .loosening(Loosening::Up),
+        ),
+        Setting::of(
+            ParamSpec::decimal(
+                "max_usd",
+                default_max_usd(),
+                ParamRange::whole(10, 2_000),
+                ParamRange::whole(1, 1_000_000),
+                "Maximum total long position notional in USD.",
+            )
+            .tier(Tier::Limit)
+            .loosening(Loosening::Up),
+        ),
+        Setting::of(ParamSpec::int(
+            "lookback_hours",
+            default_lookback_hours(),
+            ParamRange::whole(1, 72),
+            ParamRange::whole(1, MAX_LOOKBACK_HOURS),
+            "Hours of rolling high history used to detect dips.",
+        )),
+        Setting::of(ParamSpec::int(
+            "cooldown_mins",
+            default_cooldown_mins(),
+            ParamRange::whole(5, 1_440),
+            ParamRange::whole(1, MAX_COOLDOWN_MINS),
+            "Minimum minutes between dip buys.",
+        )),
+        Setting::of(ParamSpec::decimal(
+            "slippage_bps",
+            default_slippage_bps(),
+            ParamRange::whole(1, 50),
+            ParamRange::new(Decimal::ONE, MAX_IOC_BPS_FROM_MID),
+            "IOC cross limit in basis points from best touch.",
+        )),
+    ]
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -807,76 +912,95 @@ impl Describe for DipBuyDca {
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
     fn describe() -> Descriptor {
-        let d = Decimal::from;
         Descriptor {
             summary: "Zero-fee taker dip-buy and scheduled DCA with optional take-profit and \
                       stop-loss on any Bullet market (crypto, Gold, Oil, equities)."
                 .into(),
-            settings: vec![
-                SettingSpec::decimal(
-                    "dip_pct",
-                    default_dip_pct(),
-                    Range::new(Decimal::ZERO, d(50)),
-                    "Buy when price drops this % below the rolling high (0 = DCA only).",
-                ),
-                SettingSpec::int(
-                    "interval_hours",
-                    default_interval_hours(),
-                    Range::new(Decimal::ZERO, d(i64::from(MAX_INTERVAL_HOURS))),
-                    "Scheduled DCA buy interval in hours (0 = dip-buy only).",
-                ),
-                SettingSpec::decimal(
-                    "buy_usd",
-                    default_buy_usd(),
-                    Range::new(Decimal::ONE, d(100_000)),
-                    "Dollar size of each dip-buy or DCA order.",
-                )
-                .tier(Tier::Limit)
-                .loosening(Loosening::Up),
-                SettingSpec::decimal(
-                    "take_profit_pct",
-                    default_take_profit_pct(),
-                    Range::new(Decimal::ZERO, d(500)),
-                    "Close full position when up this % from average entry (0 = hold).",
-                ),
-                SettingSpec::decimal(
-                    "stop_loss_pct",
-                    default_stop_loss_pct(),
-                    Range::new(Decimal::ZERO, d(94)),
-                    "Close full position when down this % from average entry (0 = off).",
-                ),
-                SettingSpec::decimal(
-                    "max_usd",
-                    default_max_usd(),
-                    Range::new(Decimal::ONE, d(1_000_000)),
-                    "Maximum total long position notional in USD.",
-                )
-                .tier(Tier::Limit)
-                .loosening(Loosening::Up),
-                SettingSpec::int(
-                    "lookback_hours",
-                    default_lookback_hours(),
-                    Range::new(Decimal::ONE, d(i64::from(MAX_LOOKBACK_HOURS))),
-                    "Hours of rolling high history used to detect dips.",
-                ),
-                SettingSpec::int(
-                    "cooldown_mins",
-                    default_cooldown_mins(),
-                    Range::new(Decimal::ONE, d(i64::from(MAX_COOLDOWN_MINS))),
-                    "Minimum minutes between dip buys.",
-                ),
-                SettingSpec::decimal(
-                    "slippage_bps",
-                    default_slippage_bps(),
-                    Range::new(Decimal::ONE, MAX_IOC_BPS_FROM_MID),
-                    "IOC cross limit in basis points from best touch.",
-                ),
-            ],
+            settings: settings().iter().map(SettingSpec::from).collect(),
             settings_schema: schemars::schema_for!(DipBuyDcaSettings),
             exchanges: vec![ExchangeNeed::new(BULLET)],
             signals: Vec::new(),
         }
     }
+
+    fn profile() -> Option<Profile> {
+        Some(Profile {
+            about: About {
+                title: "Dip-buy & DCA",
+                tagline: "Buys dips and schedules DCA with zero taker fees",
+                blurb: "Buys a fixed dollar slice on dips below the recent high and/or on a \
+                        schedule, capped at your max budget, with optional take-profit and \
+                        stop-loss exits.",
+                risk: Risk {
+                    level: RiskLevel::Medium,
+                    text: "Long-only and unhedged up to your max budget; a falling market hits \
+                           the stop loss or daily loss cap.",
+                },
+                featured: vec![
+                    Featured::new("dip_pct", "Buy dip", "% below recent high", "-{}% dip"),
+                    Featured::new("buy_usd", "Slice size", "Dollars per buy", "${} / buy"),
+                    Featured::new("max_usd", "Max budget", "Total position cap", "${} max"),
+                ],
+            },
+            settings: settings(),
+            supports_paper: true,
+            has_loss_stop: true,
+            exchanges: vec![ExchangeRole {
+                role: "venue",
+                setting: None,
+                default: "bullet",
+                tradable: true,
+                required: true,
+            }],
+            presets: vec![BTC_DIP_DCA],
+        })
+    }
+
+    fn needs() -> Needs {
+        Needs { feeds: Vec::new(), resync: Some(2), flatten_on_wind_down: true }
+    }
+}
+
+const LOSS_PCT: u32 = 5;
+
+const BTC_DIP_DCA: Preset = Preset {
+    id: "btc-dip-dca",
+    title: "BTC dip-buy & DCA",
+    symbol: Some("BTC-USD"),
+    what: "Buys a quarter of your budget whenever BTC dips 2.5% off its 24h high (and once a \
+           day on schedule), taking profit at +5% or stopping out at -4%.",
+    money: "Earns when BTC bounces after dips with zero taker fees; loses if BTC trends down \
+            into the stop loss.",
+    amounts: Amounts { min: 50, default: 200, max: 5_000 },
+    needs_market: false,
+    settings: btc_dip_dca,
+    worst_case: |amount| {
+        format!(
+            "Worst day: it stops itself after a {} loss, and never holds more than {} total.",
+            money(pct(amount, LOSS_PCT)),
+            money(amount)
+        )
+    },
+};
+
+#[expect(clippy::unnecessary_wraps, reason = "a preset's sizing may refuse; this one never does")]
+fn btc_dip_dca(
+    amount: Decimal,
+    _: Option<PresetMarket>,
+) -> Result<BTreeMap<String, String>, String> {
+    let slice = amount
+        .checked_div(Decimal::from(4))
+        .unwrap_or(Decimal::ONE)
+        .round_dp_with_strategy(2, RoundingStrategy::ToZero)
+        .max(Decimal::ONE);
+    Ok(BTreeMap::from([
+        ("dip_pct".into(), "2.5".into()),
+        ("interval_hours".into(), "24".into()),
+        ("buy_usd".into(), text(slice)),
+        ("max_usd".into(), text(amount)),
+        ("take_profit_pct".into(), "5".into()),
+        ("stop_loss_pct".into(), "4".into()),
+    ]))
 }
 
 bb_strategy_sdk::export_strategy!(DipBuyDca);
