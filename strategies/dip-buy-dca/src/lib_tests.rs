@@ -244,3 +244,22 @@ fn failed_entry_outcome_clears_in_flight_guard_and_halt_blocks_entries() {
     sim.market.exchange_mut(BULLET).unwrap().path_stop = Some("daily loss".into());
     assert!(sim.send(&Event::Tick).is_empty());
 }
+
+#[test]
+fn profile_exposes_paper_loss_stop_and_btc_preset_sizing() {
+    let profile = DipBuyDca::profile().expect("dip-buy-dca has a profile");
+    assert!(profile.supports_paper);
+    assert!(profile.has_loss_stop);
+    assert_eq!(profile.presets.len(), 1);
+    let preset = &profile.presets[0];
+    assert_eq!(preset.id, "btc-dip-dca");
+    assert_eq!(preset.symbol, Some("BTC-USD"));
+    let sized = (preset.settings)(d("200"), None).unwrap();
+    assert_eq!(sized.get("buy_usd").map(String::as_str), Some("50"));
+    assert_eq!(sized.get("max_usd").map(String::as_str), Some("200"));
+    assert!(ValidateConfig::validate(&DipBuyDcaSettings::default()).is_ok());
+    assert!(
+        ValidateConfig::validate(&DipBuyDcaSettings { symbol: "  ".into(), ..Default::default() })
+            .is_err()
+    );
+}
