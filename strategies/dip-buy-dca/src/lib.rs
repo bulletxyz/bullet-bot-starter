@@ -195,14 +195,14 @@ pub fn settings() -> Vec<Setting> {
         Setting::of(ParamSpec::decimal(
             "dip_pct",
             default_dip_pct(),
-            ParamRange::new(Decimal::ZERO, whole(15)),
+            ParamRange::new(Decimal::ZERO, whole(50)),
             ParamRange::new(Decimal::ZERO, whole(50)),
             "Buy when price drops this % below the rolling high (0 = DCA only).",
         )),
         Setting::of(ParamSpec::int(
             "interval_hours",
             default_interval_hours(),
-            ParamRange::whole(0, 168),
+            ParamRange::whole(0, MAX_INTERVAL_HOURS),
             ParamRange::whole(0, MAX_INTERVAL_HOURS),
             "Scheduled DCA buy interval in hours (0 = dip-buy only).",
         )),
@@ -220,7 +220,7 @@ pub fn settings() -> Vec<Setting> {
         Setting::of(ParamSpec::decimal(
             "take_profit_pct",
             default_take_profit_pct(),
-            ParamRange::new(Decimal::ZERO, whole(50)),
+            ParamRange::new(Decimal::ZERO, whole(500)),
             ParamRange::new(Decimal::ZERO, whole(500)),
             "Close full position when up this % from average entry (0 = hold).",
         )),
@@ -232,6 +232,7 @@ pub fn settings() -> Vec<Setting> {
                 ParamRange::new(Decimal::ZERO, whole(94)),
                 "Close full position when down this % from average entry (0 = off).",
             )
+            .tier(Tier::Limit)
             .loosening(Loosening::Up),
         ),
         Setting::of(
@@ -248,24 +249,32 @@ pub fn settings() -> Vec<Setting> {
         Setting::of(ParamSpec::int(
             "lookback_hours",
             default_lookback_hours(),
-            ParamRange::whole(1, 72),
+            ParamRange::whole(1, MAX_LOOKBACK_HOURS),
             ParamRange::whole(1, MAX_LOOKBACK_HOURS),
             "Hours of rolling high history used to detect dips.",
         )),
-        Setting::of(ParamSpec::int(
-            "cooldown_mins",
-            default_cooldown_mins(),
-            ParamRange::whole(5, 1_440),
-            ParamRange::whole(1, MAX_COOLDOWN_MINS),
-            "Minimum minutes between dip buys.",
-        )),
-        Setting::of(ParamSpec::decimal(
-            "slippage_bps",
-            default_slippage_bps(),
-            ParamRange::whole(1, 50),
-            ParamRange::new(Decimal::ONE, MAX_IOC_BPS_FROM_MID),
-            "IOC cross limit in basis points from best touch.",
-        )),
+        Setting::of(
+            ParamSpec::int(
+                "cooldown_mins",
+                default_cooldown_mins(),
+                ParamRange::whole(5, 1_440),
+                ParamRange::whole(1, MAX_COOLDOWN_MINS),
+                "Minimum minutes between dip buys.",
+            )
+            .tier(Tier::Limit)
+            .loosening(Loosening::Down),
+        ),
+        Setting::of(
+            ParamSpec::decimal(
+                "slippage_bps",
+                default_slippage_bps(),
+                ParamRange::whole(1, 50),
+                ParamRange::new(Decimal::ONE, MAX_IOC_BPS_FROM_MID),
+                "IOC cross limit in basis points from best touch.",
+            )
+            .tier(Tier::Limit)
+            .loosening(Loosening::Up),
+        ),
     ]
 }
 
