@@ -70,6 +70,9 @@ The lints are strict: every warning fails. Expect:
 - pedantic style: `as` casts (use `try_from` or `From`), `needless_pass_by_value`, missing
   backticks in doc comments, `too_many_lines`, `float_cmp`, identical match arms, redundant clones.
 
+- **Stuck on a build or upload error?** If compilation, lint, or upload fails twice unexpectedly,
+  ask the user before calling `feedback`: *"Want me to send this exact error and failing step to the Bullet team?"* (never send feedback silently, and never include keys or tokens).
+
 ## 4. Build it
 
 ```sh
