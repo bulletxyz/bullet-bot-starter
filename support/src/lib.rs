@@ -7,12 +7,16 @@
 //! - [`close_price`]: what a close is priced off.
 //! - [`funding`]: a taker's walk through a book and the trailing median of settled funding.
 //! - [`inventory`]: the inventory and realized P&L tracker fills are recorded into.
-//! - [`floor_to_step`]: a size rounded down to the lot step.
+//! - [`floor_to_step`], [`round_to_tick`], [`sqrt_decimal`]: lot/tick rounding and fixed-point sqrt.
+//! - [`indicators`]: pure `Sma`, `Ema`, `Rsi`, `Atr`, `Bollinger`, `Donchian`, `RollingZScore`, `CandleResampler`.
+//! - [`execution`]: `OrderSlot`, `QuotePair`, `TrailingStop`, and `TwapSchedule`.
 //! - [`side_word`]: a side as the bot words it; [`clip`]: a report text within the bot's limit.
 
 pub mod client_id;
 pub mod close_price;
+pub mod execution;
 pub mod funding;
+pub mod indicators;
 pub mod inventory;
 pub mod ioc;
 
@@ -20,7 +24,14 @@ use bb_strategy_sdk::{Decimal, MAX_FIELD_TEXT, MAX_HEADLINE, OrderBook, Side};
 
 pub use client_id::{ClientIdIssuer, is_own};
 pub use close_price::{close_reference, touch};
+pub use execution::{
+    DEFAULT_LIST_LAG_MS, OrderSlot, OrderSlotState, QuotePair, TrailingStop, TwapSchedule,
+};
 pub use funding::{trailing_median, walk_slip_bps};
+pub use indicators::{
+    Atr, Bollinger, BollingerBands, CandleResampler, Donchian, DonchianChannel, Ema, RollingZScore,
+    Rsi, Sma,
+};
 pub use inventory::InventoryTracker;
 
 /// The most characters a bot takes in a report's headline or one text field: past it the plugin faults.
@@ -49,6 +60,82 @@ pub fn floor_to_step(qty: Decimal, step: Decimal) -> Decimal {
         return Decimal::ZERO;
     }
     (qty / step).floor() * step
+}
+
+/// Round `price` to a passive multiple of `tick`: down for `Side::Buy`, up for `Side::Sell`.
+/// Returns `price` unchanged if `tick <= 0` or the rounded product overflows.
+#[must_use]
+pub fn round_to_tick(price: Decimal, tick: Decimal, side: Side) -> Decimal {
+    if tick <= Decimal::ZERO || price <= Decimal::ZERO {
+        return price;
+    }
+    let Some(steps) = price.checked_div(tick) else {
+        return price;
+    };
+    let rounded = match side {
+        Side::Buy => steps.floor(),
+        Side::Sell => steps.ceil(),
+    };
+    rounded.checked_mul(tick).unwrap_or(price)
+}
+
+/// Fixed-point square root via Newton-Raphson over [`Decimal`].
+/// Returns `None` for negative inputs and `Some(Decimal::ZERO)` for zero.
+#[must_use]
+pub fn sqrt_decimal(x: Decimal) -> Option<Decimal> {
+    const HUNDRED: Decimal = Decimal::from_parts(100, 0, 0, false, 0);
+    const TEN: Decimal = Decimal::TEN;
+    const FIVE: Decimal = Decimal::from_parts(5, 0, 0, false, 0);
+    const EPSILON: Decimal = Decimal::from_parts(1, 0, 0, false, 24);
+
+    if x < Decimal::ZERO {
+        return None;
+    }
+    if x.is_zero() {
+        return Some(Decimal::ZERO);
+    }
+
+    let mut scaled = x;
+    let mut scale = Decimal::ONE;
+    for _ in 0..32 {
+        if scaled < HUNDRED {
+            break;
+        }
+        scaled = scaled.checked_div(HUNDRED)?;
+        scale = scale.checked_mul(TEN)?;
+    }
+    for _ in 0..32 {
+        if scaled >= Decimal::ONE {
+            break;
+        }
+        let Some(next_scaled) = scaled.checked_mul(HUNDRED) else {
+            break;
+        };
+        let Some(next_scale) = scale.checked_div(TEN) else {
+            break;
+        };
+        if next_scale.is_zero() {
+            break;
+        }
+        scaled = next_scaled;
+        scale = next_scale;
+    }
+
+    let mut g = FIVE.checked_mul(scale).filter(|v| !v.is_zero()).unwrap_or(Decimal::ONE);
+    for _ in 0..32 {
+        let q = x.checked_div(g)?;
+        let next = g.checked_add(q)?.checked_div(Decimal::TWO)?;
+        if next == g {
+            return Some(next);
+        }
+        if let Some(diff) = next.checked_sub(g)
+            && diff.abs() <= EPSILON
+        {
+            return Some(next);
+        }
+        g = next;
+    }
+    Some(g)
 }
 
 /// A side as bb-core's `Display` writes it: `buy` or `sell`.
