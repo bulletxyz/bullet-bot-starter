@@ -239,7 +239,7 @@ impl Ladder {
                     _ => Vec::new(),
                 }
             }
-            MarketEvent::Mark(_) => Vec::new(),
+            MarketEvent::Mark(_) | MarketEvent::PublicTrade(_) => Vec::new(),
         }
     }
 
@@ -294,7 +294,7 @@ impl Describe for Ladder {
             ],
             settings_schema: schemars::schema_for!(LadderSettings),
             exchanges: vec![ExchangeNeed::new(BULLET)],
-            signals: Vec::new(),
+            ..Descriptor::default()
         }
     }
 }

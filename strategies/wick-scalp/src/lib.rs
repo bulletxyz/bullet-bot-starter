@@ -616,7 +616,9 @@ impl StrategyAdapter for WickScalp {
                         self.clear_pending_if(order.client_id.as_deref());
                         Vec::new()
                     }
-                    MarketEvent::Order(_) | MarketEvent::Mark(_) => Vec::new(),
+                    MarketEvent::Order(_) | MarketEvent::Mark(_) | MarketEvent::PublicTrade(_) => {
+                        Vec::new()
+                    }
                 }
             }
             Event::Tick => self.evaluate(view, true),
@@ -762,7 +764,7 @@ impl Describe for WickScalp {
             ],
             settings_schema: schemars::schema_for!(WickScalpSettings),
             exchanges: vec![ExchangeNeed::new(BULLET)],
-            signals: Vec::new(),
+            ..Descriptor::default()
         }
     }
 }

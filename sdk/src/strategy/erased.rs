@@ -5,7 +5,7 @@ use std::any::Any;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::history::candles::{HistoryNeed, Warmup};
+use crate::history::candles::{HistoryNeed, MarketHistoryNeed, Warmup};
 use crate::strategy::adapter::{
     Event, Intent, OwnBook, SnapshotExtras, StartMode, StateRead, StrategyAdapter, StrategyError,
     StrategyReport, View,
@@ -37,6 +37,10 @@ pub trait ErasedAdapter: Send {
     fn warm_up(&mut self, warmup: Warmup);
     fn histories(&self) -> Vec<HistoryNeed>;
     fn warm_up_for(&mut self, need: HistoryNeed, warmup: Warmup);
+    fn market_histories(&self) -> Vec<MarketHistoryNeed>;
+    fn warm_up_market(&mut self, symbol: Option<&str>, need: HistoryNeed, warmup: Warmup);
+    fn save_state(&self) -> Option<Vec<u8>>;
+    fn load_state(&mut self, bytes: &[u8]);
     fn protective_stop(&self, view: &View<'_>) -> Option<Protection>;
     fn reclaim(&mut self);
     fn restore(&mut self, state: &dyn StateRead) -> Result<(), StrategyError>;
@@ -118,6 +122,22 @@ impl<S: StrategyAdapter> ErasedAdapter for S {
 
     fn warm_up_for(&mut self, need: HistoryNeed, warmup: Warmup) {
         StrategyAdapter::warm_up_for(self, need, warmup);
+    }
+
+    fn market_histories(&self) -> Vec<MarketHistoryNeed> {
+        StrategyAdapter::market_histories(self)
+    }
+
+    fn warm_up_market(&mut self, symbol: Option<&str>, need: HistoryNeed, warmup: Warmup) {
+        StrategyAdapter::warm_up_market(self, symbol, need, warmup);
+    }
+
+    fn save_state(&self) -> Option<Vec<u8>> {
+        StrategyAdapter::save_state(self)
+    }
+
+    fn load_state(&mut self, bytes: &[u8]) {
+        StrategyAdapter::load_state(self, bytes);
     }
 
     fn protective_stop(&self, view: &View<'_>) -> Option<Protection> {

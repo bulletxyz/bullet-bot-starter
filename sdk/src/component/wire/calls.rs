@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::{
     Uncarried, amend, amend_to_wire, book, cancel, cancel_to_wire, market, new_order,
-    new_order_to_wire, order, result, side, trade, undec, undec_opt, w,
+    new_order_to_wire, order, public_trade, result, side, trade, undec, undec_opt, w,
 };
 use crate::decimal::BadDecimal;
 use crate::host::calls::{Answer, CallError, ReadQuery, VenueCall};
@@ -200,6 +200,7 @@ pub(crate) fn market_event(e: w::MarketEvent) -> Result<Event, BadDecimal> {
         w::MarketEventKind::Mark(m) => MarketEvent::Mark(undec(m)?),
         w::MarketEventKind::Fill(t) => MarketEvent::Fill(trade(t)?),
         w::MarketEventKind::Order(o) => MarketEvent::Order(order(&o)?),
+        w::MarketEventKind::PublicTrade(p) => MarketEvent::PublicTrade(public_trade(p)?),
     };
     Ok(Event::Market { exchange: e.exchange, symbol: e.symbol, event })
 }

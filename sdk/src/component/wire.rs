@@ -7,10 +7,12 @@ pub use crate::__bindings::exports::bb::strategy::adapter as w;
 use crate::decimal::{self, BadDecimal, WireDecimal};
 use crate::host::exchanges::ExchangeView;
 use crate::host::signals::SignalValue;
-use crate::strategy::adapter::{Event, FieldValue, Intent, MarketFacts, ReportField, View};
+use crate::strategy::adapter::{
+    Event, FieldValue, Handover, Intent, MarketFacts, ReportField, View,
+};
 use crate::types::{
     AmendOrder, CancelOrder, NewOrder, Order, OrderBook, OrderResult, OrderStatus, OrderType,
-    Protection, Side, Trade,
+    Protection, PublicTrade, Side, Trade,
 };
 
 mod calls;
@@ -57,6 +59,8 @@ fn order_type(value: w::OrderType) -> OrderType {
         w::OrderType::Limit => OrderType::Limit,
         w::OrderType::PostOnly => OrderType::PostOnly,
         w::OrderType::Market => OrderType::Market,
+        w::OrderType::Ioc => OrderType::Ioc,
+        w::OrderType::Fok => OrderType::Fok,
     }
 }
 
@@ -65,6 +69,8 @@ pub(crate) fn order_type_to_wire(value: OrderType) -> w::OrderType {
         OrderType::Limit => w::OrderType::Limit,
         OrderType::PostOnly => w::OrderType::PostOnly,
         OrderType::Market => w::OrderType::Market,
+        OrderType::Ioc => w::OrderType::Ioc,
+        OrderType::Fok => w::OrderType::Fok,
     }
 }
 
@@ -167,14 +173,14 @@ pub(crate) fn result(value: w::OrderResult) -> OrderResult {
     }
 }
 
-/// An intent the `bb:strategy@0.6.0` world has no case for: a guest that returns one is faulted by
+/// An intent the `bb:strategy@0.7.0` world has no case for: a guest that returns one is faulted by
 /// the host (it traps), never silently dropped: what it asked for would not happen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Uncarried(pub(crate) &'static str);
 
 impl std::fmt::Display for Uncarried {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "the bb:strategy@0.6.0 world cannot carry Intent::{}", self.0)
+        write!(f, "the bb:strategy@0.7.0 world cannot carry Intent::{}", self.0)
     }
 }
 
@@ -218,6 +224,15 @@ pub(crate) fn intent_from_wire(value: w::Intent) -> Result<Intent, BadDecimal> {
         w::Intent::Request(r) => {
             Intent::Request { id: r.id, exchange: r.exchange, call: calls::call(r.call)? }
         }
+    })
+}
+
+pub(crate) fn public_trade(value: w::PublicTrade) -> Result<PublicTrade, BadDecimal> {
+    Ok(PublicTrade {
+        price: undec(value.price)?,
+        quantity: undec(value.quantity)?,
+        side: side(value.side),
+        ts_ms: value.ts_ms,
     })
 }
 
@@ -271,12 +286,21 @@ fn signal_value(s: &w::SignalValue) -> Result<SignalValue, BadDecimal> {
     })
 }
 
+fn handover(value: &w::Handover) -> Result<Handover, BadDecimal> {
+    Ok(Handover {
+        from: value.from.clone(),
+        position: undec(value.position)?,
+        avg_entry: undec(value.avg_entry)?,
+    })
+}
+
 /// A view decoded from the wire, owning what [`View`] borrows.
 #[derive(Debug, Clone)]
 pub(crate) struct OwnedView {
     now_ms: u64,
     exchanges: Vec<ExchangeView>,
     signals: Vec<SignalValue>,
+    handed_over: Option<Handover>,
 }
 
 impl OwnedView {
@@ -289,6 +313,7 @@ impl OwnedView {
                 .map(calls::exchange_view)
                 .collect::<Result<_, _>>()?,
             signals: value.signals.iter().map(signal_value).collect::<Result<_, _>>()?,
+            handed_over: value.handed_over.as_ref().map(handover).transpose()?,
         })
     }
 
@@ -299,6 +324,7 @@ impl OwnedView {
             signals: &self.signals,
             limits: None,
             stop: None,
+            handed_over: self.handed_over.clone(),
         }
     }
 }
@@ -358,5 +384,8 @@ pub(crate) fn descriptor_to_wire(
             .into_iter()
             .map(|s| w::SignalNeed { name: s.name, max_age_secs: s.max_age_secs })
             .collect(),
+        multi_symbol: d.multi_symbol,
+        public_trades: d.public_trades,
+        takes_position: d.takes_position,
     }
 }

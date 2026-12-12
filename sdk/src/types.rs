@@ -38,6 +38,8 @@ pub enum OrderType {
     Limit,
     PostOnly,
     Market,
+    Ioc,
+    Fok,
 }
 
 impl std::fmt::Display for OrderType {
@@ -46,8 +48,19 @@ impl std::fmt::Display for OrderType {
             OrderType::Limit => "limit",
             OrderType::PostOnly => "post_only",
             OrderType::Market => "market",
+            OrderType::Ioc => "ioc",
+            OrderType::Fok => "fok",
         })
     }
+}
+
+/// One public trade on the market tape (not necessarily the bot's own fill).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublicTrade {
+    pub price: Decimal,
+    pub quantity: Decimal,
+    pub side: Side,
+    pub ts_ms: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]

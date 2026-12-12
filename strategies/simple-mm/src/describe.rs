@@ -28,7 +28,7 @@ impl Describe for MarketMaker {
             settings: crate::settings::settings().iter().map(SettingSpec::from).collect(),
             settings_schema: schemars::schema_for!(MarketMakerSettings),
             exchanges: vec![ExchangeNeed::new(BULLET)],
-            signals: Vec::new(),
+            ..Descriptor::default()
         }
     }
 

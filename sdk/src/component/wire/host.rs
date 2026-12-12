@@ -168,6 +168,12 @@ fn market_event_to_wire(exchange: &str, symbol: &str, event: &MarketEvent) -> w:
         MarketEvent::Mark(m) => w::MarketEventKind::Mark(dec(*m)),
         MarketEvent::Fill(t) => w::MarketEventKind::Fill(trade_to_wire(t)),
         MarketEvent::Order(o) => w::MarketEventKind::Order(order_to_wire(o)),
+        MarketEvent::PublicTrade(p) => w::MarketEventKind::PublicTrade(w::PublicTrade {
+            price: dec(p.price),
+            quantity: dec(p.quantity),
+            side: side_to_wire(p.side),
+            ts_ms: p.ts_ms,
+        }),
     };
     w::MarketEvent { exchange: exchange.into(), symbol: symbol.into(), event: kind }
 }
@@ -187,6 +193,11 @@ pub(crate) fn view(view: &View<'_>) -> w::View {
                 stale: s.stale,
             })
             .collect(),
+        handed_over: view.handed_over.as_ref().map(|h| w::Handover {
+            from: h.from.clone(),
+            position: dec(h.position),
+            avg_entry: dec(h.avg_entry),
+        }),
     }
 }
 

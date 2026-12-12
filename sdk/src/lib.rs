@@ -1,6 +1,6 @@
 //! The guest SDK for bullet-bots strategies. A strategy implements [`StrategyAdapter`] (data in,
 //! intents out), [`FromSettings`] and [`Describe`], and `export_strategy!(MyStrategy)` makes the
-//! crate a `bb:strategy@0.6.0` component when it is built for `wasm32-wasip2` (`crate-type =
+//! crate a `bb:strategy@0.7.0` component when it is built for `wasm32-wasip2` (`crate-type =
 //! ["cdylib", "rlib"]`). The same code runs natively in its own tests.
 //!
 //! Pure: no tokio, no I/O, no clock. This is the one port: the bot's own built-in strategies run on
@@ -32,7 +32,9 @@ pub use host::targets;
 
 pub use config::setting::{HostLimit, Setting, ValidateConfig};
 pub use erased_serde::Serialize as ErasedSerialize;
-pub use history::candles::{Candle, CandleInterval, HistoryNeed, MAX_HISTORY_CANDLES, Warmup};
+pub use history::candles::{
+    Candle, CandleInterval, HistoryNeed, MAX_HISTORY_CANDLES, MarketHistoryNeed, Warmup,
+};
 pub use history::records::{
     Fees, FillKind, FillRecord, HistoryEvent, HistoryReads, Restored, WindowMetrics,
 };
@@ -43,9 +45,9 @@ pub use host::exchanges::{BULLET, ExchangeView, MarketView};
 pub use host::signals::{MAX_SIGNAL_NAME, MAX_SIGNALS, SignalNeed, SignalValue};
 pub use rust_decimal::{Decimal, RoundingStrategy};
 pub use strategy::adapter::{
-    Event, ExchangeIntent, FieldValue, FromSettings, Intent, LimitsInForce, MarketEvent,
-    MarketFacts, OwnBook, PaperInputs, ReportField, SnapshotExtras, StartMode, StateRead,
-    StrategyAdapter, StrategyError, StrategyReport, View,
+    Event, ExchangeIntent, FieldValue, FromSettings, Handover, Intent, LimitsInForce,
+    MAX_PLUGIN_STATE_BYTES, MarketEvent, MarketFacts, OwnBook, PaperInputs, ReportField,
+    SnapshotExtras, StartMode, StateRead, StrategyAdapter, StrategyError, StrategyReport, View,
 };
 pub use strategy::describe::{
     DEFAULT_RESYNC_TICKS, Describe, Descriptor, ExchangeNeed, Feed, Loosening, Needs, Range,
@@ -61,12 +63,12 @@ pub use strategy::report::{
 pub use strategy::twin::{NoHistory, TwinAdapter, TwinHistory, TwinSpec};
 pub use types::{
     AccountEquity, AmendOrder, Balance, CancelOrder, CancelResult, FundingSample, Level, NewOrder,
-    Order, OrderBook, OrderResult, OrderStatus, OrderType, Position, Protection, ReplaceResult,
-    Side, StopKind, Trade, VenueStop, signed_position,
+    Order, OrderBook, OrderResult, OrderStatus, OrderType, Position, Protection, PublicTrade,
+    ReplaceResult, Side, StopKind, Trade, VenueStop, signed_position,
 };
 
 /// The version of the `bb:strategy` world this SDK builds components for.
-pub const WORLD_VERSION: &str = "0.6.0";
+pub const WORLD_VERSION: &str = "0.7.0";
 
 /// The world's generated bindings (wit-bindgen over `wit/strategy.wit`).
 #[doc(hidden)]
@@ -115,12 +117,23 @@ macro_rules! export_strategy {
                 $crate::guest::init::<$strategy>(&settings)
             }
 
-            fn history() -> Option<$crate::guest::w::HistoryNeed> {
-                $crate::guest::history()
+            fn histories() -> Vec<$crate::guest::w::HistoryRequest> {
+                $crate::guest::histories()
             }
 
-            fn warm_up(warmup: $crate::guest::w::PastCandles) {
-                $crate::guest::warm_up(warmup);
+            fn warm_up_for(
+                req: $crate::guest::w::HistoryRequest,
+                warmup: $crate::guest::w::PastCandles,
+            ) {
+                $crate::guest::warm_up_for(req, warmup);
+            }
+
+            fn save_state() -> Option<Vec<u8>> {
+                $crate::guest::save_state()
+            }
+
+            fn load_state(state: Vec<u8>) {
+                $crate::guest::load_state(&state);
             }
 
             fn start(

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Bump WIT world to `bb:strategy@0.7.0`:
+  - `Descriptor::{multi_symbol, public_trades, takes_position}` capability flags (+ `Descriptor::default()` and builders).
+  - `OrderType::{Ioc, Fok}`.
+  - `MarketEvent::PublicTrade(PublicTrade)` (opt-in via `Descriptor::public_trades`).
+  - `View::handed_over` (`Handover { from, position, avg_entry }`) for signal-tree handovers.
+  - `StrategyAdapter::market_histories()` / `warm_up_market()` (`MarketHistoryNeed`) for multi-series and per-symbol warm-up.
+  - `StrategyAdapter::save_state()` / `load_state()` (up to 64 KiB `MAX_PLUGIN_STATE_BYTES`) for restart persistence.
 - `HttpRequest.auth` is a list of secret-backed headers. Use an empty list for unauthenticated requests.
 - `export_signal!` builds a `SignalSource` as a `bb:signal@0.1.0` component. The component asks the
   bot for HTTP or candle data and declares the HTTPS hosts and secret slots the owner reviews.

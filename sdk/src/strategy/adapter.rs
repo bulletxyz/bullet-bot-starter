@@ -10,7 +10,7 @@ use std::time::Duration;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
-use crate::history::candles::{HistoryNeed, Warmup};
+use crate::history::candles::{HistoryNeed, MarketHistoryNeed, Warmup};
 use crate::host::calls::{Answer, CallError, VenueCall};
 use crate::host::capability::{Alert, CloseReport, LimitsUpdate, Persist, ReferencePrice};
 use crate::host::control::{ControlCmd, ControlReply};
@@ -19,7 +19,20 @@ use crate::host::signals::SignalValue;
 use crate::stops::StopReason;
 use crate::strategy::twin::{TwinAdapter, TwinSpec};
 use crate::targets::Target;
-use crate::types::{AmendOrder, CancelOrder, NewOrder, Order, OrderResult, Protection, Trade};
+use crate::types::{
+    AmendOrder, CancelOrder, NewOrder, Order, OrderResult, Protection, PublicTrade, Trade,
+};
+
+/// Maximum serialized byte size allowed for plugin `save_state` / `load_state` snapshots (64 KiB).
+pub const MAX_PLUGIN_STATE_BYTES: usize = 64 * 1024;
+
+/// Position handed over from an earlier strategy when a signal tree switches branches.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Handover {
+    pub from: String,
+    pub position: Decimal,
+    pub avg_entry: Decimal,
+}
 
 pub use crate::strategy::report::{FieldValue, PaperInputs, ReportField, StrategyReport};
 
@@ -176,6 +189,26 @@ pub trait StrategyAdapter: Send + 'static {
         self.warm_up(warmup);
     }
 
+    /// Every series of past candles this strategy warms up on, optionally scoped by Bullet symbol
+    /// (`None` = primary market). Default forwards [`Self::histories`] for the primary market.
+    fn market_histories(&self) -> Vec<MarketHistoryNeed> {
+        self.histories().into_iter().map(MarketHistoryNeed::primary).collect()
+    }
+
+    /// Once for each of [`Self::market_histories`], before [`Self::start`]. Default forwards to
+    /// [`Self::warm_up_for`].
+    fn warm_up_market(&mut self, _symbol: Option<&str>, need: HistoryNeed, warmup: Warmup) {
+        self.warm_up_for(need, warmup);
+    }
+
+    /// Serialize up to [`MAX_PLUGIN_STATE_BYTES`] of internal strategy state for persistence across restarts.
+    fn save_state(&self) -> Option<Vec<u8>> {
+        None
+    }
+
+    /// Restore previously saved state after initialization and before `histories` / `start`.
+    fn load_state(&mut self, _bytes: &[u8]) {}
+
     /// The stop (and take-profit) this strategy wants the venue to hold for the position it has
     /// now, so the position stays guarded while the bot is down. `None` (the default): none. The
     /// host keeps the venue's stop at it, live, on a venue that holds stops; the strategy's own
@@ -251,6 +284,8 @@ pub struct View<'a> {
     /// The host's own stop, typed (native only; `None` for a plugin): what `path_stop` says in
     /// words, so a strategy can tell a daily loss stop from a pause.
     pub stop: Option<&'a StopReason>,
+    /// Position handed over from an earlier strategy when a signal tree switches to this one (`None` at normal starts).
+    pub handed_over: Option<Handover>,
 }
 
 impl View<'_> {
@@ -281,6 +316,12 @@ impl View<'_> {
     #[must_use]
     pub fn signal(&self, name: &str) -> Option<&SignalValue> {
         self.signals.iter().find(|s| s.name == name)
+    }
+
+    /// Handed-over position metadata when started as part of a signal tree branch switch.
+    #[must_use]
+    pub const fn handed_over(&self) -> Option<&Handover> {
+        self.handed_over.as_ref()
     }
 }
 
@@ -416,6 +457,8 @@ pub enum MarketEvent {
     Mark(Decimal),
     Fill(Trade),
     Order(Order),
+    /// Public tape trade (opt-in via `Descriptor::public_trades`).
+    PublicTrade(PublicTrade),
 }
 
 impl MarketEvent {
@@ -427,6 +470,7 @@ impl MarketEvent {
             Self::Mark(_) => "mark",
             Self::Fill(_) => "trade",
             Self::Order(_) => "lifecycle",
+            Self::PublicTrade(_) => "public_trade",
         }
     }
 }

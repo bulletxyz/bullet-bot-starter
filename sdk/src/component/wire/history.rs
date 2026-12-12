@@ -1,7 +1,7 @@
 //! Past candles at start ([`HistoryNeed`], [`Warmup`]) to and from the world's types.
 
 use super::{undec, w};
-use crate::history::candles::{Candle, CandleInterval, HistoryNeed, Warmup};
+use crate::history::candles::{Candle, CandleInterval, HistoryNeed, MarketHistoryNeed, Warmup};
 
 fn interval_to_wire(value: CandleInterval) -> w::CandleInterval {
     match value {
@@ -15,11 +15,35 @@ fn interval_to_wire(value: CandleInterval) -> w::CandleInterval {
     }
 }
 
-pub(crate) fn history_need_to_wire(value: HistoryNeed) -> w::HistoryNeed {
-    w::HistoryNeed {
-        interval: interval_to_wire(value.interval),
-        want: value.want,
-        need: value.need,
+fn interval_from_wire(value: w::CandleInterval) -> CandleInterval {
+    match value {
+        w::CandleInterval::M1 => CandleInterval::M1,
+        w::CandleInterval::M5 => CandleInterval::M5,
+        w::CandleInterval::M15 => CandleInterval::M15,
+        w::CandleInterval::M30 => CandleInterval::M30,
+        w::CandleInterval::H1 => CandleInterval::H1,
+        w::CandleInterval::H4 => CandleInterval::H4,
+        w::CandleInterval::D1 => CandleInterval::D1,
+    }
+}
+
+pub(crate) fn history_request_to_wire(value: MarketHistoryNeed) -> w::HistoryRequest {
+    w::HistoryRequest {
+        symbol: value.symbol,
+        interval: interval_to_wire(value.need.interval),
+        want: value.need.want,
+        need: value.need.need,
+    }
+}
+
+pub(crate) fn history_request_from_wire(value: w::HistoryRequest) -> MarketHistoryNeed {
+    MarketHistoryNeed {
+        symbol: value.symbol,
+        need: HistoryNeed {
+            interval: interval_from_wire(value.interval),
+            want: value.want,
+            need: value.need,
+        },
     }
 }
 

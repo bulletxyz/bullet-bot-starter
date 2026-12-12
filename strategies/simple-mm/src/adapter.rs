@@ -292,7 +292,9 @@ impl StrategyAdapter for MarketMaker {
                         Vec::new()
                     }
                     // The host keeps the inventory, and an order's terminal update ends its slot.
-                    MarketEvent::Fill(_) | MarketEvent::Mark(_) => Vec::new(),
+                    MarketEvent::Fill(_) | MarketEvent::Mark(_) | MarketEvent::PublicTrade(_) => {
+                        Vec::new()
+                    }
                 }
             }
             Event::Tick => {

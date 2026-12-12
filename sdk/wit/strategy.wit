@@ -19,8 +19,12 @@
 /// intent names its exchange (`intent::on`), a market event its exchange and symbol (`event::market`),
 /// a request its exchange, and `descriptor.exchanges` replaced `descriptor.legs`. It also added
 /// signals, outside data the strategy declares (`descriptor.signals`) and reads as numbers
-/// (`view.signals`, `event::signal`); a strategy never fetches them.
-package bb:strategy@0.6.0;
+/// (`view.signals`, `event::signal`); a strategy never fetches them. 0.7.0 added multi-symbol
+/// declaration (`descriptor.multi-symbol`), `order-type::{ioc, fok}`, opt-in public trade tape
+/// (`descriptor.public-trades`, `market-event-kind::public-trade`), signal-tree handover
+/// (`descriptor.takes-position`, `view.handed-over`), multi-series/per-symbol warm-up (`histories`,
+/// `warm-up-for`), and bounded plugin state persistence (`save-state`, `load-state`).
+package bb:strategy@0.7.0;
 
 /// The strategy: StrategyAdapter's calls, plus `init` (build it from its settings), with the data the
 /// host and the strategy exchange.
@@ -43,6 +47,8 @@ interface adapter {
         limit,
         post-only,
         market,
+        ioc,
+        fok,
     }
 
     enum order-status {
@@ -235,6 +241,13 @@ interface adapter {
         stale: bool,
     }
 
+    /// Position handed over from an earlier strategy when a signal tree switches branches.
+    record handover {
+        %from: string,
+        position: decimal,
+        avg-entry: decimal,
+    }
+
     /// What the host shows the strategy on every call.
     record view {
         /// The bot's clock, Unix milliseconds.
@@ -244,6 +257,8 @@ interface adapter {
         /// The latest value of each signal the strategy declared, in declaration order; a name with
         /// no value yet is absent.
         signals: list<signal-value>,
+        /// Position handed over at start by a signal tree when `descriptor.takes-position` is true.
+        handed-over: option<handover>,
     }
 
     /// An intent on one exchange: an exchange holds no exchange and makes no request (a request
@@ -335,6 +350,14 @@ interface adapter {
         error: string,
     }
 
+    /// One public trade on the market tape (delivered only when `descriptor.public-trades` is true).
+    record public-trade {
+        price: decimal,
+        quantity: decimal,
+        side: side,
+        ts-ms: u64,
+    }
+
     /// Something in one market: its book, mark and position are in the view's exchanges.
     variant market-event-kind {
         /// The book changed; the book is in the view.
@@ -343,6 +366,8 @@ interface adapter {
         mark(decimal),
         fill(trade),
         order(order),
+        /// Public trade tape event (only when `descriptor.public-trades` is true).
+        public-trade(public-trade),
     }
 
     record market-event {
@@ -508,6 +533,12 @@ interface adapter {
         exchanges: list<exchange-need>,
         /// The signals it reads; none for most strategies.
         signals: list<signal-need>,
+        /// Whether this strategy reads or trades more than one Bullet market (`exchanges.bullet.markets`).
+        multi-symbol: bool,
+        /// Whether the host delivers `market-event-kind::public-trade` events (off by default).
+        public-trades: bool,
+        /// Whether this strategy takes over open positions when a signal tree switches to it.
+        takes-position: bool,
     }
 
     /// A candle's length.
@@ -561,14 +592,26 @@ interface adapter {
         unavailable(string),
     }
 
+    /// A warm-up candle request, optionally scoped to a secondary market symbol (`none` = primary).
+    record history-request {
+        symbol: option<string>,
+        interval: candle-interval,
+        want: u32,
+        need: u32,
+    }
+
     /// What it is: callable before `init`, and it must not depend on settings.
     describe: func() -> descriptor;
     /// Build the strategy from its settings (JSON text). An error refuses the load.
     init: func(settings: string) -> result<_, string>;
-    /// After `init`, asked once: the past candles it warms up on, if any.
-    history: func() -> option<history-need>;
-    /// Once, before `start`, for a strategy whose `history` asked: the bars, or why there are none.
-    warm-up: func(past: past-candles);
+    /// After `init` (and `load-state`), asked once: every series of past candles it warms up on.
+    histories: func() -> list<history-request>;
+    /// Once per entry in `histories`, before `start`: the bars loaded, or why there are none.
+    warm-up-for: func(req: history-request, past: past-candles);
+    /// Snapshot up to 64 KiB of internal state for persistence across restarts.
+    save-state: func() -> option<list<u8>>;
+    /// Restore previously saved state after `init` and before `histories` / `start`.
+    load-state: func(state: list<u8>);
     /// Once, before any event. An error stops the build.
     start: func(view: view) -> result<list<intent>, string>;
     on-event: func(event: event, view: view) -> list<intent>;

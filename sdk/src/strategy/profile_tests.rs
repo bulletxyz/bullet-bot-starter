@@ -37,11 +37,8 @@ fn a_strategy_has_no_profile_unless_it_gives_one() {
         const VERSION: &'static str = "0.1.0";
         fn describe() -> crate::Descriptor {
             crate::Descriptor {
-                summary: String::new(),
-                settings: Vec::new(),
-                settings_schema: schemars::Schema::default(),
                 exchanges: vec![crate::ExchangeNeed::new(crate::BULLET)],
-                signals: Vec::new(),
+                ..crate::Descriptor::default()
             }
         }
     }

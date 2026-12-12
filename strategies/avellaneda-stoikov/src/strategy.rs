@@ -280,7 +280,7 @@ impl StrategyAdapter for AvellanedaStoikov {
                         self.on_order(order);
                         Vec::new()
                     }
-                    MarketEvent::Mark(_) => Vec::new(),
+                    MarketEvent::Mark(_) | MarketEvent::PublicTrade(_) => Vec::new(),
                 }
             }
             Event::Reference(price) => self.on_reference(price, view),

@@ -221,7 +221,9 @@ impl __TYPE__ {
                 self.free(order.client_id.as_deref());
                 self.quote(view)
             }
-            MarketEvent::Order(_) | MarketEvent::Mark(_) => Vec::new(),
+            MarketEvent::Order(_) | MarketEvent::Mark(_) | MarketEvent::PublicTrade(_) => {
+                Vec::new()
+            }
         }
     }
 }
@@ -343,7 +345,7 @@ impl Describe for __TYPE__ {
             ],
             settings_schema: schemars::schema_for!(Settings),
             exchanges: vec![ExchangeNeed::new(BULLET)],
-            signals: Vec::new(),
+            ..Descriptor::default()
         }
     }
 }

@@ -153,7 +153,7 @@ impl StrategyAdapter for GridStrategy {
                         Vec::new()
                     }
                     MarketEvent::Book => self.on_book(view),
-                    MarketEvent::Mark(_) => Vec::new(),
+                    MarketEvent::Mark(_) | MarketEvent::PublicTrade(_) => Vec::new(),
                 }
             }
             Event::Tick => self.on_tick(view),

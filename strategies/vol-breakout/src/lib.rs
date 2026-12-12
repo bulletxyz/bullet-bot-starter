@@ -636,7 +636,9 @@ impl StrategyAdapter for VolBreakout {
                         self.clear_pending_if(order.client_id.as_deref());
                         Vec::new()
                     }
-                    MarketEvent::Order(_) | MarketEvent::Mark(_) => Vec::new(),
+                    MarketEvent::Order(_) | MarketEvent::Mark(_) | MarketEvent::PublicTrade(_) => {
+                        Vec::new()
+                    }
                 }
             }
             Event::Tick => self.evaluate(view, true),
@@ -779,7 +781,7 @@ impl Describe for VolBreakout {
             ],
             settings_schema: schemars::schema_for!(VolBreakoutSettings),
             exchanges: vec![ExchangeNeed::new(BULLET)],
-            signals: Vec::new(),
+            ..Descriptor::default()
         }
     }
 }
