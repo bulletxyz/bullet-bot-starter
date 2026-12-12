@@ -188,3 +188,11 @@ yourself (`outcome(&intent, Ok("id"))` or `Err("why")` makes an `Outcome`) and
 `send` them. Shape the view through `Market`: `main_mut()` is Bullet's market (`position`, `facts`, ...),
 `bullet_mut()` its exchange (`open_orders`, `read_started_ms`, `path_stop`, ...), `market_mut` /
 `exchange_mut` any other.
+
+## Shared support helpers (`bb_strategy_support`)
+
+Strategies can import pure fixed-point indicators, math, and execution state machines from `bb_strategy_support`:
+
+- **Math & rounding:** `floor_to_step(qty, step)`, `round_to_tick(price, tick, side)`, `sqrt_decimal(x)`.
+- **Indicators (`bb_strategy_support::indicators`):** `Sma`, `Ema`, `Rsi`, `Atr`, `Bollinger` (`BollingerBands`), `Donchian` (`DonchianChannel`), `RollingZScore`, and `CandleResampler` (aggregates ticks or lower-timeframe `Candle`s into `CandleInterval` bars).
+- **Execution (`bb_strategy_support::execution`):** `OrderSlot` (manages `PendingPlace` / `Resting` / `PendingCancel`, `on_outcome`, `on_unknown`, `on_order`, and `reconcile(..., DEFAULT_LIST_LAG_MS)`), `QuotePair`, `TrailingStop`, `TwapSchedule`, plus `ClientIdIssuer`, `InventoryTracker`, and `ioc::{capped_ioc_price, two_sided_mid}`.
