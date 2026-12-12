@@ -79,19 +79,47 @@ pub fn init<S: StrategyAdapter + FromSettings + Describe>(settings: &str) -> Res
     Ok(())
 }
 
-/// `history`: the past candles the strategy warms up on; none before `init`.
+/// `histories`: every series of past candles the strategy warms up on; empty before `init`.
 #[must_use]
-pub fn history() -> Option<w::HistoryNeed> {
+pub fn histories() -> Vec<w::HistoryRequest> {
     STRATEGY.with(|s| {
-        s.borrow().as_ref().and_then(|s| s.history()).map(wire::history::history_need_to_wire)
+        s.borrow()
+            .as_ref()
+            .map(|s| {
+                s.market_histories()
+                    .into_iter()
+                    .map(wire::history::history_request_to_wire)
+                    .collect()
+            })
+            .unwrap_or_default()
     })
 }
 
-/// `warm-up`: what the host loaded, to the strategy; dropped before `init`.
-pub fn warm_up(warmup: w::PastCandles) {
+/// `warm-up-for`: what the host loaded for `req`, to the strategy; dropped before `init`.
+pub fn warm_up_for(req: w::HistoryRequest, warmup: w::PastCandles) {
+    let parsed = wire::history::history_request_from_wire(req);
     STRATEGY.with(|s| {
         if let Some(strategy) = s.borrow_mut().as_mut() {
-            strategy.warm_up(wire::history::warmup_from_wire(warmup));
+            strategy.warm_up_market(
+                parsed.symbol.as_deref(),
+                parsed.need,
+                wire::history::warmup_from_wire(warmup),
+            );
+        }
+    });
+}
+
+/// `save-state`: serialize up to 64 KiB of plugin state; `None` before `init` or when stateless.
+#[must_use]
+pub fn save_state() -> Option<Vec<u8>> {
+    STRATEGY.with(|s| s.borrow().as_ref().and_then(|s| s.save_state()))
+}
+
+/// `load-state`: restore saved state after `init` and before `histories` / `start`.
+pub fn load_state(state: &[u8]) {
+    STRATEGY.with(|s| {
+        if let Some(strategy) = s.borrow_mut().as_mut() {
+            strategy.load_state(state);
         }
     });
 }

@@ -19,7 +19,14 @@ fn the_limits_in_force_show_a_notional_cap_only_when_there_is_one() {
 #[test]
 fn the_sole_market_is_the_one_market_on_its_venue() {
     let view = |exchanges: &[ExchangeView]| -> Option<String> {
-        let view = View { now_ms: 0, exchanges, signals: &[], limits: None, stop: None };
+        let view = View {
+            now_ms: 0,
+            exchanges,
+            signals: &[],
+            limits: None,
+            stop: None,
+            handed_over: None,
+        };
         view.sole_market("bullet").map(|m| m.symbol.clone())
     };
     let one = ExchangeView::new("bullet", vec![MarketView::new("BTC-USD")]);
@@ -44,7 +51,14 @@ fn a_signal_is_read_by_name_and_absent_until_it_has_a_value() {
         stale,
     };
     let signals = [value("cpi", false), value("fomc_rate", true)];
-    let view = View { now_ms: 0, exchanges: &[], signals: &signals, limits: None, stop: None };
+    let view = View {
+        now_ms: 0,
+        exchanges: &[],
+        signals: &signals,
+        limits: None,
+        stop: None,
+        handed_over: None,
+    };
     let cases = [("cpi", Some(false)), ("fomc_rate", Some(true)), ("payrolls", None), ("", None)];
     for (name, stale) in cases {
         assert_eq!(view.signal(name).map(|s| s.stale), stale, "{name}");

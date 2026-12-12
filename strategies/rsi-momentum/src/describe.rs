@@ -25,7 +25,7 @@ impl Describe for RsiMomentum {
             settings: crate::settings().iter().map(SettingSpec::from).collect(),
             settings_schema: schemars::schema_for!(RsiMomentumConfig),
             exchanges: vec![ExchangeNeed::new(BULLET)],
-            signals: Vec::new(),
+            ..Descriptor::default()
         }
     }
 

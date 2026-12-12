@@ -9,12 +9,12 @@ use crate::host::calls::{Answer, CallError, ReadQuery, VenueCall};
 use crate::host::exchanges::{BULLET, ExchangeView, MarketView};
 use crate::host::signals::{SignalNeed, SignalValue};
 use crate::strategy::adapter::{
-    Event, ExchangeIntent, FieldValue, Intent, MarketEvent, MarketFacts, PaperInputs, ReportField,
-    View,
+    Event, ExchangeIntent, FieldValue, Handover, Intent, MarketEvent, MarketFacts, PaperInputs,
+    ReportField, View,
 };
 use crate::types::{
     AccountEquity, AmendOrder, CancelOrder, CancelResult, FundingSample, NewOrder, Order,
-    OrderBook, OrderResult, OrderStatus, OrderType, Position, Side, Trade,
+    OrderBook, OrderResult, OrderStatus, OrderType, Position, PublicTrade, Side, Trade,
 };
 
 #[path = "guest_carry_tests.rs"]
@@ -130,6 +130,14 @@ fn sent() -> Vec<Intent> {
         Intent::on("hyperliquid", ExchangeIntent::Place(order("2", "h"))),
         Intent::on("hyperliquid", ExchangeIntent::Flatten(vec!["ETH".into()])),
         Intent::on(BULLET, ExchangeIntent::CancelAll(Some("ETH-USD".into()))),
+        Intent::on(
+            BULLET,
+            ExchangeIntent::Place(NewOrder { order_type: OrderType::Ioc, ..order("76", "c") }),
+        ),
+        Intent::on(
+            BULLET,
+            ExchangeIntent::Place(NewOrder { order_type: OrderType::Fok, ..order("75", "d") }),
+        ),
         Intent::Request {
             id: 7,
             exchange: BULLET.into(),
@@ -228,7 +236,14 @@ fn signals() -> [SignalValue; 2] {
 }
 
 fn view(exchanges: &[ExchangeView]) -> View<'_> {
-    View { now_ms: 1_794_398_400_000, exchanges, signals: &[], limits: None, stop: None }
+    View {
+        now_ms: 1_794_398_400_000,
+        exchanges,
+        signals: &[],
+        limits: None,
+        stop: None,
+        handed_over: None,
+    }
 }
 
 /// One test: the strategy is a thread-local, so the calls run in order on one thread.
@@ -239,7 +254,15 @@ fn every_call_crosses_the_wire_and_back_unchanged() {
     init::<Echo>("{}").unwrap();
 
     let (exchanges, signals) = (exchanges(), signals());
-    let shown = View { signals: &signals, ..view(&exchanges) };
+    let shown = View {
+        signals: &signals,
+        handed_over: Some(Handover {
+            from: "simple-mm".into(),
+            position: d("0.5"),
+            avg_entry: d("75.1"),
+        }),
+        ..view(&exchanges)
+    };
     assert_eq!(shown.signal("hormuz_tankers").map(|s| s.stale), Some(true));
     assert_eq!(shown.market(BULLET, "ETH-USD"), Some(&MarketView::new("ETH-USD")));
     assert_eq!(shown.exchange("hyperliquid").unwrap().venue_position("ETH"), Some(d("-1.5")));
@@ -305,12 +328,12 @@ fn every_call_crosses_the_wire_and_back_unchanged() {
         })
         .collect();
     let want = [
-        ("ticks".into(), FieldValue::Number(d("23")), None),
+        ("ticks".into(), FieldValue::Number(d("24")), None),
         ("mode".into(), FieldValue::Text("echo".into()), Some("word".into())),
         ("on".into(), FieldValue::Flag(true), None),
     ];
     assert_eq!(fields, want, "each field as the strategy gave it");
-    assert_eq!(record.headline, "23 ticks");
+    assert_eq!(record.headline, "24 ticks");
     assert_eq!(record.briefing_lines, ["It echoes. "]);
     let inputs = record.paper_inputs.unwrap();
     assert_eq!(wire::undec(inputs.maker_fee_bps).unwrap(), d("-0.5"));
@@ -346,6 +369,9 @@ impl Describe for Echo {
                 crate::strategy::describe::ExchangeNeed::new("hyperliquid"),
             ],
             signals: vec![SignalNeed::new("cpi", 3_456_000)],
+            multi_symbol: true,
+            public_trades: true,
+            takes_position: true,
         }
     }
 }
@@ -354,6 +380,7 @@ impl Describe for Echo {
 fn the_descriptor_crosses_with_its_ranges_and_schema() {
     let wire = describe::<Echo>();
     assert_eq!((wire.name.as_str(), wire.version.as_str()), ("echo", "1.2.3"));
+    assert!(wire.multi_symbol && wire.public_trades && wire.takes_position);
     let size = &wire.settings[0];
     assert_eq!(size.path, "size");
     assert!(matches!(size.kind, w::SettingKind::Decimal) && size.required);
@@ -409,6 +436,12 @@ fn new_events() -> Vec<Event> {
         on(MarketEvent::Mark(d("2500.5"))),
         on(MarketEvent::Fill(trade)),
         on(MarketEvent::Order(resting().remove(0))),
+        on(MarketEvent::PublicTrade(PublicTrade {
+            price: d("2500.25"),
+            quantity: d("0.4"),
+            side: Side::Buy,
+            ts_ms: 1_794_398_400_500,
+        })),
         answer(1, Ok(Answer::OpenOrders(resting()))),
         answer(2, Ok(Answer::Positions(vec![position()]))),
         answer(3, Ok(Answer::Book(book()))),

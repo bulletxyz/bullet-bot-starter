@@ -10,7 +10,7 @@ use crate::Decimal;
 use crate::history::candles::{Candle, CandleInterval, Warmup};
 use crate::host::exchanges::{BULLET, ExchangeView, MarketView};
 use crate::strategy::adapter::{
-    Event, ExchangeIntent, Intent, MarketEvent, StrategyAdapter, StrategyError, View,
+    Event, ExchangeIntent, Handover, Intent, MarketEvent, StrategyAdapter, StrategyError, View,
 };
 use crate::types::{NewOrder, OrderBook, OrderResult, Side, Trade};
 
@@ -72,6 +72,7 @@ pub struct Market {
     pub signals: Vec<crate::SignalValue>,
     pub limits: Option<crate::LimitsInForce>,
     pub stop: Option<crate::stops::StopReason>,
+    pub handed_over: Option<Handover>,
 }
 
 impl Market {
@@ -117,6 +118,18 @@ impl Market {
         }
     }
 
+    /// Attach a handed-over position for signal-tree branch-switch tests.
+    #[must_use]
+    pub fn with_handover(
+        mut self,
+        from: impl Into<String>,
+        position: Decimal,
+        avg_entry: Decimal,
+    ) -> Self {
+        self.handed_over = Some(Handover { from: from.into(), position, avg_entry });
+        self
+    }
+
     fn view_over<'a>(&'a self, exchanges: &'a [ExchangeView]) -> View<'a> {
         View {
             now_ms: self.now_ms,
@@ -124,6 +137,7 @@ impl Market {
             signals: &self.signals,
             limits: self.limits.clone(),
             stop: self.stop.as_ref(),
+            handed_over: self.handed_over.clone(),
         }
     }
 

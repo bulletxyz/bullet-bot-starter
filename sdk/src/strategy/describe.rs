@@ -69,7 +69,7 @@ impl Default for Needs {
 }
 
 /// A component's name, version and settings.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Descriptor {
     pub summary: String,
     pub settings: Vec<SettingSpec>,
@@ -82,9 +82,37 @@ pub struct Descriptor {
     /// most strategies. At most [`MAX_SIGNALS`](crate::MAX_SIGNALS), each named once
     /// ([`Self::check`]).
     pub signals: Vec<SignalNeed>,
+    /// Whether this strategy reads or trades more than one Bullet market (`exchanges.bullet.markets`).
+    pub multi_symbol: bool,
+    /// Opt-in delivery of `MarketEvent::PublicTrade` events (high-volume tape; off by default).
+    pub public_trades: bool,
+    /// Whether this strategy accepts an existing open position handed over when a signal tree
+    /// switches branches to it.
+    pub takes_position: bool,
 }
 
 impl Descriptor {
+    /// Mark whether this strategy reads or trades multiple Bullet markets.
+    #[must_use]
+    pub const fn with_multi_symbol(mut self, multi_symbol: bool) -> Self {
+        self.multi_symbol = multi_symbol;
+        self
+    }
+
+    /// Opt in to receiving `MarketEvent::PublicTrade` tape events.
+    #[must_use]
+    pub const fn with_public_trades(mut self, public_trades: bool) -> Self {
+        self.public_trades = public_trades;
+        self
+    }
+
+    /// Declare whether this strategy accepts handed-over open positions in a signal tree.
+    #[must_use]
+    pub const fn with_takes_position(mut self, takes_position: bool) -> Self {
+        self.takes_position = takes_position;
+        self
+    }
+
     /// Whether the host may run it: it trades Bullet, names each venue once, and declares its
     /// signals within their rules.
     ///

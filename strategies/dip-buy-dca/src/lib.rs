@@ -835,7 +835,9 @@ impl StrategyAdapter for DipBuyDca {
                     }
                     Vec::new()
                 }
-                MarketEvent::Order(_) | MarketEvent::Mark(_) => Vec::new(),
+                MarketEvent::Order(_) | MarketEvent::Mark(_) | MarketEvent::PublicTrade(_) => {
+                    Vec::new()
+                }
             },
             Event::Tick => self.evaluate(view, true),
             Event::Outcome {
@@ -925,7 +927,7 @@ impl Describe for DipBuyDca {
             settings: settings().iter().map(SettingSpec::from).collect(),
             settings_schema: schemars::schema_for!(DipBuyDcaSettings),
             exchanges: vec![ExchangeNeed::new(BULLET)],
-            signals: Vec::new(),
+            ..Descriptor::default()
         }
     }
 

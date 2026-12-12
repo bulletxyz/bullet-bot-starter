@@ -100,6 +100,27 @@ pub struct HistoryNeed {
     pub need: u32,
 }
 
+/// A warm-up candle request, optionally scoped to a specific market symbol (`None` = primary).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MarketHistoryNeed {
+    pub symbol: Option<String>,
+    pub need: HistoryNeed,
+}
+
+impl MarketHistoryNeed {
+    /// Request candles for the strategy's primary Bullet market.
+    #[must_use]
+    pub const fn primary(need: HistoryNeed) -> Self {
+        Self { symbol: None, need }
+    }
+
+    /// Request candles for an explicit Bullet market symbol (e.g. a secondary pairs leg).
+    #[must_use]
+    pub fn for_symbol(symbol: impl Into<String>, need: HistoryNeed) -> Self {
+        Self { symbol: Some(symbol.into()), need }
+    }
+}
+
 /// What the host loaded for a [`HistoryNeed`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Warmup {
