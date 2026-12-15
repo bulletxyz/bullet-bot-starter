@@ -41,6 +41,22 @@ pub const MAX_COOLDOWN_MINS: u32 = 10_080;
 const MS_PER_MIN: u64 = 60_000;
 const MS_PER_HOUR: u64 = 3_600_000;
 const HUNDRED: Decimal = Decimal::ONE_HUNDRED;
+const STATE_VERSION: u32 = 1;
+
+#[derive(Debug, Serialize, Deserialize)]
+struct PersistedTiming {
+    version: u32,
+    #[serde(default)]
+    last_dip_buy_ms: Option<u64>,
+    #[serde(default)]
+    last_dca_buy_ms: Option<u64>,
+    #[serde(default)]
+    started_ms: u64,
+    #[serde(default)]
+    buys: u64,
+    #[serde(default)]
+    closes: u64,
+}
 
 /// Plain-English knobs for `dip-buy-dca`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -361,6 +377,19 @@ impl DipBuyDca {
             warmed: "not yet".into(),
             now_ms: 0,
         })
+    }
+
+    /// Seeds restored buy/close timing before [`StrategyAdapter::start`] so a rebuild or restart
+    /// preserves the dip cooldown and DCA schedule.
+    #[must_use]
+    pub const fn with_restored_timing(
+        mut self,
+        last_dip_buy_ms: Option<u64>,
+        last_dca_buy_ms: Option<u64>,
+    ) -> Self {
+        self.last_dip_buy_ms = last_dip_buy_ms;
+        self.last_dca_buy_ms = last_dca_buy_ms;
+        self
     }
 
     fn next_client_id(&mut self) -> String {
@@ -796,7 +825,9 @@ impl StrategyAdapter for DipBuyDca {
     type Report = DipBuyDcaReport;
 
     fn start(&mut self, view: &View<'_>) -> Result<Vec<Intent>, StrategyError> {
-        self.started_ms = view.now_ms;
+        if self.started_ms == 0 {
+            self.started_ms = view.now_ms;
+        }
         self.now_ms = view.now_ms;
         self.client_ids = ClientIdIssuer::own(view.now_ms);
         let mut out = vec![Intent::Notify(Alert::Resolve { key: ALERT_CLOSE.into() })];
@@ -904,6 +935,38 @@ impl StrategyAdapter for DipBuyDca {
             }
             Warmup::Unavailable(why) => format!("live: no past bars ({why})"),
         };
+    }
+
+    fn save_state(&self) -> Option<Vec<u8>> {
+        serde_json::to_vec(&PersistedTiming {
+            version: STATE_VERSION,
+            last_dip_buy_ms: self.last_dip_buy_ms,
+            last_dca_buy_ms: self.last_dca_buy_ms,
+            started_ms: self.started_ms,
+            buys: self.buys,
+            closes: self.closes,
+        })
+        .ok()
+    }
+
+    fn load_state(&mut self, bytes: &[u8]) {
+        let Ok(saved) = serde_json::from_slice::<PersistedTiming>(bytes) else {
+            return;
+        };
+        if saved.version != STATE_VERSION {
+            return;
+        }
+        if let Some(ts) = saved.last_dip_buy_ms {
+            self.last_dip_buy_ms = Some(self.last_dip_buy_ms.map_or(ts, |cur| cur.max(ts)));
+        }
+        if let Some(ts) = saved.last_dca_buy_ms {
+            self.last_dca_buy_ms = Some(self.last_dca_buy_ms.map_or(ts, |cur| cur.max(ts)));
+        }
+        if saved.started_ms > 0 {
+            self.started_ms = saved.started_ms;
+        }
+        self.buys = self.buys.max(saved.buys);
+        self.closes = self.closes.max(saved.closes);
     }
 }
 

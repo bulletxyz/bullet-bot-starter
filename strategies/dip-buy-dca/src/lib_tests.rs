@@ -307,3 +307,98 @@ fn entry_and_exit_client_ids_are_decimal_u64() {
     assert!(bb_strategy_support::is_own(exit_cid));
     assert_ne!(entry_cid, exit_cid);
 }
+
+#[test]
+fn with_restored_timing_preserves_dip_cooldown_and_dca_schedule() {
+    let settings = DipBuyDcaSettings {
+        dip_pct: d("3"),
+        interval_hours: 4,
+        buy_usd: d("50"),
+        max_usd: d("200"),
+        take_profit_pct: d("0"),
+        stop_loss_pct: d("0"),
+        cooldown_mins: 60,
+        ..Default::default()
+    };
+    let mut market = Market::new(SYM, "99.9", "100.1", START);
+    market.main_mut().unwrap().facts.step_size = Some(d("0.001"));
+    market.main_mut().unwrap().facts.tick_size = Some(d("0.1"));
+    let strategy = DipBuyDca::new(settings)
+        .unwrap()
+        .with_restored_timing(Some(START - 10 * MS_PER_MIN), Some(START - MS_PER_HOUR));
+    let mut sim = SimHost::new(strategy, market);
+    sim.strategy.warm_up(Warmup::Loaded {
+        candles: vec![Candle {
+            open_ms: START - MS_PER_HOUR,
+            open: d("100"),
+            high: d("105"),
+            low: d("99"),
+            close: d("100"),
+            volume: d("10"),
+        }],
+        source: "test".into(),
+        now_ms: START,
+    });
+    // Only 10 mins since last dip buy (< 60m cooldown) and 1h since last DCA (< 4h) -> no buy!
+    assert!(placed(&sim.start().unwrap()).is_empty());
+
+    // After 50 more mins (total 60 mins since last_dip_buy_ms), dip buy fires again.
+    sim.market.now_ms = START + 50 * MS_PER_MIN;
+    let after_cooldown = sim.send(&book_event());
+    assert_eq!(placed(&after_cooldown).len(), 1);
+}
+
+#[test]
+fn save_state_and_load_state_round_trips_timing_and_ignores_invalid_bytes() {
+    let settings = DipBuyDcaSettings {
+        dip_pct: d("3"),
+        interval_hours: 2,
+        buy_usd: d("50"),
+        max_usd: d("200"),
+        take_profit_pct: d("0"),
+        stop_loss_pct: d("0"),
+        cooldown_mins: 60,
+        ..Default::default()
+    };
+    let mut first = host_with(settings.clone(), "99.9", "100.1");
+    first.strategy.warm_up(Warmup::Loaded {
+        candles: vec![Candle {
+            open_ms: START - MS_PER_HOUR,
+            open: d("100"),
+            high: d("105"),
+            low: d("99"),
+            close: d("100"),
+            volume: d("10"),
+        }],
+        source: "test".into(),
+        now_ms: START,
+    });
+    let sent = first.start().unwrap();
+    let entries = placed(&sent);
+    assert_eq!(entries.len(), 1);
+    first.send(&fill_of(entries[0]));
+    let saved = first.strategy.save_state().expect("state bytes");
+
+    let mut rebuilt = host_with(settings, "99.9", "100.1");
+    rebuilt.strategy.load_state(b"{not-json");
+    rebuilt.strategy.load_state(br#"{"version":999,"last_dip_buy_ms":1}"#);
+    assert_eq!(rebuilt.strategy.buys, 0);
+
+    rebuilt.strategy.load_state(&saved);
+    rebuilt.market.now_ms = START + 15 * MS_PER_MIN;
+    rebuilt.strategy.warm_up(Warmup::Loaded {
+        candles: vec![Candle {
+            open_ms: START - MS_PER_HOUR,
+            open: d("100"),
+            high: d("105"),
+            low: d("99"),
+            close: d("100"),
+            volume: d("10"),
+        }],
+        source: "test".into(),
+        now_ms: START + 15 * MS_PER_MIN,
+    });
+    assert!(placed(&rebuilt.start().unwrap()).is_empty());
+    assert_eq!(rebuilt.strategy.buys, 1);
+    assert_eq!(rebuilt.strategy.started_ms, START);
+}
