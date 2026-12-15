@@ -45,6 +45,21 @@ Start a strategy on paper to use Bullet's live prices with zero real orders sent
 
 Built-in strategies: **dip-buy & DCA** (start here), **RSI momentum**, **grid**, **market maker** (`simple-mm`), **avellaneda-stoikov**, **simple-funding**, and **funding-arb**.
 
+### Ready-made strategy plugins
+
+Ten more strategies ship from this repo as plugins: an inventory-aware market maker, grid, dip-buy &
+DCA, RSI momentum, trend following, volatility breakout, wick scalping, funding carry, BTC/ETH pairs,
+and a sentiment-gated trend (with its fear-greed, news-tone and AI-score signals).
+
+[![Latest plugins][plugins-badge]][plugins]
+
+Every change to a plugin on `main` publishes a [release][plugins] with each `.wasm`, its sha256 and an
+**Import with Claude** link that pins both; with any other client, tell your connected AI agent to install
+the plugin at its URL with its sha256. Your wallet approves the exact hash and the plugin starts on paper. See how each one performs on [bullet.xyz/bots](https://bullet.xyz/bots).
+
+[plugins-badge]: https://img.shields.io/github/v/release/bulletxyz/bullet-bot-starter?label=plugins&sort=date
+[plugins]: https://github.com/bulletxyz/bullet-bot-starter/releases/latest
+
 ## 3. Build your own strategy
 
 ### In chat with `build_strategy` (hosted bots, no setup needed)

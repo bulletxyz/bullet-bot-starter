@@ -173,6 +173,11 @@ impl GridStrategy {
         }
     }
 
+    /// Issue client ids from `now_ms` (the bot's clock) on: a plugin has no wall clock to seed them from in `new`.
+    pub fn reseed_client_ids(&mut self, now_ms: u64) {
+        self.client_ids = ClientIdIssuer::own(now_ms);
+    }
+
     /// The price history the range and the step are derived from (the build reads it).
     #[must_use]
     pub fn with_history(mut self, history: History) -> Self {

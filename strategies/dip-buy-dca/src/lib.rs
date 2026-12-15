@@ -22,6 +22,7 @@ use bb_strategy_sdk::{
 };
 use bb_strategy_support::ClientIdIssuer;
 use bb_strategy_support::ioc::{MAX_IOC_BPS_FROM_MID, capped_ioc_price, two_sided_mid};
+use bb_strategy_support::taker::spread_bps;
 use rust_decimal::RoundingStrategy;
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +36,9 @@ pub const ENTRY_SETTLE_MS: u64 = 15_000;
 pub const MAX_LOOKBACK_HOURS: u32 = 168;
 /// Maximum `interval_hours` for scheduled DCA (30 days).
 pub const MAX_INTERVAL_HOURS: u32 = 720;
+/// No buy while the book's spread is wider than this (bps): a fixed guard, so the settings (which
+/// the bot builds natively too) keep their fields.
+pub const MAX_SPREAD_BPS: Decimal = Decimal::from_parts(20, 0, 0, false, 0);
 /// Maximum `cooldown_mins` between dip buys (7 days).
 pub const MAX_COOLDOWN_MINS: u32 = 10_080;
 
@@ -119,10 +123,10 @@ fn default_lookback_hours() -> u32 {
     24
 }
 fn default_cooldown_mins() -> u32 {
-    60
+    240
 }
 fn default_slippage_bps() -> Decimal {
-    Decimal::from(15)
+    Decimal::from(10)
 }
 
 impl Default for DipBuyDcaSettings {
@@ -352,6 +356,8 @@ pub struct DipBuyDca {
     closes: u64,
     warmed: String,
     now_ms: u64,
+    /// Why the last buy that was due was not sent; `None` once one is.
+    waiting: Option<String>,
 }
 
 impl DipBuyDca {
@@ -376,6 +382,7 @@ impl DipBuyDca {
             closes: 0,
             warmed: "not yet".into(),
             now_ms: 0,
+            waiting: None,
         })
     }
 
@@ -588,27 +595,39 @@ impl DipBuyDca {
         }
     }
 
-    fn size_buy(&self, market: &MarketView, mid: Decimal) -> Option<Decimal> {
-        let current_notional = market.position.max(Decimal::ZERO).checked_mul(mid)?;
-        let room_usd = self.settings.max_usd.checked_sub(current_notional)?;
+    /// The buy's size, or why there is none.
+    fn size_buy(&self, market: &MarketView, mid: Decimal) -> Result<Decimal, String> {
+        let overflow = || "its size overflows".to_string();
+        let held = market.position.max(Decimal::ZERO);
+        let current_notional = held.checked_mul(mid).ok_or_else(overflow)?;
+        let room_usd = self.settings.max_usd.checked_sub(current_notional).ok_or_else(overflow)?;
         if room_usd <= Decimal::ZERO {
-            return None;
+            return Err(format!("holding max_usd {}", self.settings.max_usd.normalize()));
         }
         let target_usd = self.settings.buy_usd.min(room_usd);
-        let raw_qty = target_usd.checked_div(mid)?;
-        let qty = match market.facts.step_size.filter(|s| *s > Decimal::ZERO) {
-            Some(step) => raw_qty.checked_div(step)?.floor().checked_mul(step)?.normalize(),
+        let raw_qty = target_usd.checked_div(mid).ok_or_else(overflow)?;
+        let step = market.facts.step_size.filter(|s| *s > Decimal::ZERO);
+        let qty = match step {
+            Some(step) => raw_qty
+                .checked_div(step)
+                .and_then(|n| n.floor().checked_mul(step))
+                .ok_or_else(overflow)?
+                .normalize(),
             None => raw_qty.round_dp_with_strategy(6, RoundingStrategy::ToZero).normalize(),
         };
         if qty <= Decimal::ZERO {
-            return None;
+            let lot = step.and_then(|s| s.checked_mul(mid)).map_or_else(String::new, |usd| {
+                format!(" (one lot of {} is ${})", step.unwrap_or_default(), usd.round_dp(2))
+            });
+            return Err(format!("${} is below one lot{lot}", target_usd.round_dp(2)));
         }
         // Final notional guard: never overshoot `max_usd` after rounding.
-        let after_usd = market.position.max(Decimal::ZERO).checked_add(qty)?.checked_mul(mid)?;
+        let after_usd =
+            held.checked_add(qty).and_then(|q| q.checked_mul(mid)).ok_or_else(overflow)?;
         if after_usd > self.settings.max_usd {
-            return None;
+            return Err(format!("one lot more would pass max_usd {}", self.settings.max_usd));
         }
-        Some(qty)
+        Ok(qty)
     }
 
     fn evaluate(&mut self, view: &View<'_>, allow_close_retry: bool) -> Vec<Intent> {
@@ -666,11 +685,29 @@ impl DipBuyDca {
             None
         };
         let Some(kind) = kind else {
+            self.waiting = None;
             return Vec::new();
         };
+        let label = match kind {
+            BuyKind::Dip => "dip buy",
+            BuyKind::Dca => "DCA buy",
+        };
+        match market.book().and_then(spread_bps) {
+            Some(bps) if bps <= MAX_SPREAD_BPS => {}
+            spread => {
+                let spread = spread.map_or_else(|| "unknown".into(), |b| b.round_dp(1).to_string());
+                self.waiting =
+                    Some(format!("{label} due, spread {spread} bps is over {MAX_SPREAD_BPS}"));
+                return Vec::new();
+            }
+        }
 
-        let Some(qty) = self.size_buy(market, mid) else {
-            return Vec::new();
+        let qty = match self.size_buy(market, mid) {
+            Ok(qty) => qty,
+            Err(why) => {
+                self.waiting = Some(format!("{label} due, {why}"));
+                return Vec::new();
+            }
         };
         let best_ask = market.book().and_then(OrderBook::best_ask).map_or(mid, |l| l.price);
         let Some(raw_price) = capped_ioc_price(
@@ -686,6 +723,7 @@ impl DipBuyDca {
             return Vec::new();
         };
         let client_id = self.next_client_id();
+        self.waiting = None;
         self.pending_entry =
             Some(PendingEntry { client_id: client_id.clone(), kind, sent_ms: view.now_ms });
         vec![Intent::on(
@@ -769,6 +807,8 @@ pub struct DipBuyDcaReport {
     pub closing: Option<&'static str>,
     pub next_dca_mins: Option<u64>,
     pub warmed: String,
+    /// Why a buy that is due was not sent.
+    pub waiting: Option<String>,
 }
 
 impl StrategyReport for DipBuyDcaReport {
@@ -789,6 +829,9 @@ impl StrategyReport for DipBuyDcaReport {
                 pos_usd.round_dp(2),
                 self.max_usd.round_dp(2)
             );
+        }
+        if let Some(why) = &self.waiting {
+            return cut(&format!("Watching {sym}: {why}"));
         }
         match (self.recent_high, self.drawdown_pct) {
             (Some(high), Some(dd)) => format!(
@@ -817,6 +860,7 @@ impl StrategyReport for DipBuyDcaReport {
             self.next_dca_mins.map(|m| ReportField::number("next_dca_mins", Decimal::from(m))),
         );
         fields.extend(self.closing.map(|c| ReportField::text("closing", c)));
+        fields.extend(self.waiting.as_deref().map(|w| ReportField::text("waiting", cut(w))));
         fields
     }
 }
@@ -914,6 +958,7 @@ impl StrategyAdapter for DipBuyDca {
             closing: self.closing.map(|c| c.reason.label()),
             next_dca_mins: self.next_dca_mins(),
             warmed: self.warmed.clone(),
+            waiting: self.waiting.clone(),
         }
     }
 
@@ -987,7 +1032,12 @@ impl Describe for DipBuyDca {
             summary: "Zero-fee taker dip-buy and scheduled DCA with optional take-profit and \
                       stop-loss on any Bullet market (crypto, Gold, Oil, equities)."
                 .into(),
-            settings: settings().iter().map(SettingSpec::from).collect(),
+            // A plugin trades the instance's market: the bot never hands it `symbol`.
+            settings: settings()
+                .iter()
+                .filter(|s| s.path != "symbol")
+                .map(SettingSpec::from)
+                .collect(),
             settings_schema: schemars::schema_for!(DipBuyDcaSettings),
             exchanges: vec![ExchangeNeed::new(BULLET)],
             ..Descriptor::default()

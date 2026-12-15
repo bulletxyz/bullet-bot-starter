@@ -16,8 +16,11 @@ pub mod decide;
 mod describe;
 pub mod indicator;
 pub mod limits;
+mod plugin;
 pub mod report;
 
 pub use adapter::RsiMomentum;
 pub use config::{RsiMomentumConfig, settings};
 pub use report::RsiReport;
+
+bb_strategy_sdk::export_strategy!(bb_strategy_support::plugin::Plugin<RsiMomentum>);

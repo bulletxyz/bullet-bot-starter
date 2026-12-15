@@ -80,6 +80,17 @@ settle intervals. The next event after the cooldown picks up the latest mid.
 refresh quotes if the reference feed hasn't updated within `reference_stale_secs`.
 This prevents quoting around a stale mid while the local book has moved.
 
+## As a plugin
+
+It quotes the instance's market off Bullet's own book: a plugin has no Binance feed, so the
+`reference_*` settings are not declared, nor `fees` (Bullet's maker fee is zero). The owner sizes
+it in the market's base units (`order_size`, `max_position`) or in USD (`order_usd`,
+`max_position_usd`, converted at the current mid, the size rounded down to the market's step); one
+of each pair must be set, and a USD setting wins over its base twin. `gamma` and `kappa` default to
+`1`. Quotes are post-only by default, both sides, never past `max_position`; the spread
+stays within `min_half_spread_bps` and `max_half_spread_bps` of the reservation price. No P&L backtest
+stands behind any default; Bullet's fees are zero, but adverse selection and inventory risk are real.
+
 ## Configuration
 
 | Field | Default | Description |
@@ -88,8 +99,10 @@ This prevents quoting around a stale mid while the local book has moved.
 | `kappa` | required | Order-flow intensity κ — higher = tighter optimal spread |
 | `order_horizon_secs` | `60` | Finite horizon τ — acts as a spread-width tuning knob |
 | `vol_window_secs` | `600` | Rolling volatility window |
-| `order_size` | required | Base per-quote quantity |
-| `max_position` | required | Hard inventory cap |
+| `order_size` | required | Base per-quote quantity (a plugin: `0`, then `order_usd` sizes it) |
+| `max_position` | required | Hard inventory cap (a plugin: `0`, then `max_position_usd` caps it) |
+| `order_usd` | `0` (off) | Per-quote size in USD at the current mid; replaces `order_size` |
+| `max_position_usd` | `0` (off) | Inventory cap in USD at the current mid; replaces `max_position` |
 | `inventory_target` | `0` | Target net position (non-zero shifts bias) |
 | `order_levels` | `3` | Number of ladder rungs per side |
 | `order_level_spread_bps` | `10` | Outward step per level in bps |

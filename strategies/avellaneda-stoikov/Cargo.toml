@@ -1,16 +1,18 @@
 [package]
 license.workspace = true
 name = "bb-strategy-avellaneda-stoikov"
-version = "0.3.0"
+version = "0.5.0"
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
-description = "Avellaneda-Stoikov market-making strategy for bullet-bots"
+description = "Avellaneda-Stoikov market maker on one Bullet market: a post-only ladder that leans against inventory, capped at max_position"
 
 [lints]
 workspace = true
 
 [lib]
+# cdylib: the wasm32-wasip2 component; rlib: native tests and the bot, which runs it natively.
+crate-type = ["cdylib", "rlib"]
 doctest = false
 
 [dependencies]

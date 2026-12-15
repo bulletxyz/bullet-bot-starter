@@ -17,6 +17,7 @@ use bb_strategy_sdk::{
 };
 use bb_strategy_support::ClientIdIssuer;
 use bb_strategy_support::ioc::{MAX_IOC_BPS_FROM_MID, capped_ioc_price, two_sided_mid};
+use bb_strategy_support::taker::spread_bps;
 use rust_decimal::RoundingStrategy;
 use serde::{Deserialize, Serialize};
 
@@ -66,6 +67,9 @@ pub struct WickScalpSettings {
     /// IOC cross allowance in basis points from best touch (1 to 200).
     #[serde(default = "default_slippage_bps")]
     pub slippage_bps: Decimal,
+    /// No entry while the book's spread is wider than this, in bps (1 to 200).
+    #[serde(default = "default_max_spread_bps")]
+    pub max_spread_bps: Decimal,
 }
 
 fn default_interval() -> String {
@@ -75,25 +79,28 @@ fn default_ma_period() -> u32 {
     20
 }
 fn default_wick_pct() -> Decimal {
-    Decimal::new(8, 1) // 0.8%
+    Decimal::ONE
 }
 fn default_trade_usd() -> Decimal {
     Decimal::from(50)
 }
 fn default_take_profit_pct() -> Decimal {
-    Decimal::new(5, 1) // 0.5%
+    Decimal::new(6, 1) // 0.6%
 }
 fn default_stop_loss_pct() -> Decimal {
-    Decimal::new(4, 1) // 0.4%
+    Decimal::new(6, 1) // 0.6%
 }
 fn default_max_hold_mins() -> u32 {
     30
 }
 fn default_cooldown_mins() -> u32 {
-    5
+    30
 }
 fn default_slippage_bps() -> Decimal {
-    Decimal::from(15)
+    Decimal::from(10)
+}
+fn default_max_spread_bps() -> Decimal {
+    Decimal::from(20)
 }
 
 impl Default for WickScalpSettings {
@@ -109,6 +116,7 @@ impl Default for WickScalpSettings {
             cooldown_mins: default_cooldown_mins(),
             allow_short: false,
             slippage_bps: default_slippage_bps(),
+            max_spread_bps: default_max_spread_bps(),
         }
     }
 }
@@ -148,6 +156,14 @@ impl WickScalpSettings {
             return Err(StrategyError(format!(
                 "wick-scalp: slippage_bps must be above 0 and at most {MAX_IOC_BPS_FROM_MID}"
             )));
+        }
+        if self.cooldown_mins == 0 || self.cooldown_mins > 1_440 {
+            return Err(StrategyError("wick-scalp: cooldown_mins must be 1 to 1440".into()));
+        }
+        if self.max_spread_bps <= Decimal::ZERO || self.max_spread_bps > Decimal::from(200) {
+            return Err(StrategyError(
+                "wick-scalp: max_spread_bps must be above 0 and at most 200".into(),
+            ));
         }
         Ok(interval)
     }
@@ -466,6 +482,9 @@ impl WickScalp {
         let Some(side) = side else {
             return Vec::new();
         };
+        if market.book().and_then(spread_bps).is_none_or(|bps| bps > self.settings.max_spread_bps) {
+            return Vec::new();
+        }
 
         let Some(qty) = self.size_trade(market, mid) else {
             return Vec::new();
@@ -752,7 +771,7 @@ impl Describe for WickScalp {
                 SettingSpec::int(
                     "cooldown_mins",
                     default_cooldown_mins(),
-                    Range::new(Decimal::ZERO, d(1_440)),
+                    Range::new(Decimal::ONE, d(1_440)),
                     "Cooldown minutes after exiting before taking another scalp.",
                 ),
                 SettingSpec::decimal(
@@ -760,6 +779,12 @@ impl Describe for WickScalp {
                     default_slippage_bps(),
                     Range::new(Decimal::ONE, MAX_IOC_BPS_FROM_MID),
                     "IOC cross limit in basis points from best touch.",
+                ),
+                SettingSpec::decimal(
+                    "max_spread_bps",
+                    default_max_spread_bps(),
+                    Range::new(Decimal::ONE, d(200)),
+                    "No entry while the book's spread is wider than this (bps).",
                 ),
             ],
             settings_schema: schemars::schema_for!(WickScalpSettings),

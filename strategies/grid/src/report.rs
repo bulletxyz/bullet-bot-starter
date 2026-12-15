@@ -53,10 +53,21 @@ pub struct GridPnl {
 }
 
 impl StrategyReport for GridReport {
-    bb_strategy_sdk::typed_report!();
+    /// Its fields within a plugin host's limits (nested values by path, lists counted, text
+    /// clipped); its JSON is the whole struct.
+    fn fields(&self) -> Vec<bb_strategy_sdk::ReportField> {
+        bb_strategy_support::flat_fields(self)
+    }
+
+    fn typed(&self) -> Option<&dyn bb_strategy_sdk::ErasedSerialize> {
+        Some(self)
+    }
     fn headline(&self) -> String {
         if let Some(why) = &self.stopped {
-            return format!("stopped: {why}");
+            return bb_strategy_support::clip(
+                &format!("stopped: {why}"),
+                bb_strategy_support::MAX_REPORT_TEXT,
+            );
         }
         let (Some(lower), Some(upper)) = (self.lower_price, self.upper_price) else {
             return "not started".into();

@@ -175,3 +175,37 @@ fn entry_client_id_is_decimal_u64() {
     assert!(cid.parse::<u64>().is_ok(), "non-u64 entry client_id: {cid}");
     assert!(bb_strategy_support::is_own(cid));
 }
+
+#[test]
+fn defaults_are_conservative_for_a_taker_paying_the_spread() {
+    let s = WickScalpSettings::default();
+    assert_eq!(
+        (s.wick_pct, s.cooldown_mins, s.slippage_bps, s.max_spread_bps),
+        (d("1"), 30, d("10"), d("20"))
+    );
+    assert!(s.take_profit_pct >= s.stop_loss_pct, "a win at least the size of a loss");
+    assert!(WickScalpSettings { max_spread_bps: d("0"), ..Default::default() }.validate().is_err());
+    assert!(WickScalpSettings { cooldown_mins: 0, ..Default::default() }.validate().is_err());
+}
+
+#[test]
+fn a_wide_spread_blocks_the_scalp_entry() {
+    let settings = WickScalpSettings {
+        ma_period: 5,
+        wick_pct: d("1"),
+        trade_usd: d("100"),
+        ..Default::default()
+    };
+    let mut sim = host_with(settings, "99.95", "100.05");
+    sim.strategy.warm_up(Warmup::Loaded {
+        candles: warm_candles(5, "100"),
+        source: "test".into(),
+        now_ms: START,
+    });
+    sim.start().unwrap();
+    // Mid 98.5 is a wick, but the book is 1% wide.
+    sim.market.set_book(Some(book("98", "99", "100")));
+    assert!(placed(&sim.send(&on_bullet(SYM, MarketEvent::Book))).is_empty());
+    sim.market.set_book(Some(book("98.45", "98.55", "100")));
+    assert_eq!(placed(&sim.send(&on_bullet(SYM, MarketEvent::Book))).len(), 1);
+}

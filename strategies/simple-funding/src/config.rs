@@ -6,7 +6,7 @@ use rust_decimal::Decimal;
 use serde::Deserialize;
 
 /// User-facing knobs for the Bullet-only funding carry. Bullet is the only venue.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SimpleFundingConfig {
     /// Target notional per leg (USD); every leg is this size.

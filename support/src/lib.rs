@@ -10,7 +10,12 @@
 //! - [`floor_to_step`], [`round_to_tick`], [`sqrt_decimal`]: lot/tick rounding and fixed-point sqrt.
 //! - [`indicators`]: pure `Sma`, `Ema`, `Rsi`, `Atr`, `Bollinger`, `Donchian`, `RollingZScore`, `CandleResampler`.
 //! - [`execution`]: `OrderSlot`, `QuotePair`, `TrailingStop`, and `TwapSchedule`.
+//! - [`plugin`]: a built-in run as a plugin (`Plugin<S>`), within what the `bb:strategy` world carries.
+//! - [`leg`]: one market a taker plugin trades with IOCs: one in flight, a dollar cap, closes retried.
+//! - [`taker`]: a marketable IOC on a `MarketView` (sized in USD, capped, on tick) for taker plugins.
 //! - [`side_word`]: a side as the bot words it; [`clip`]: a report text within the bot's limit.
+//! - [`report`]: a typed report's fields within a plugin host's limits ([`flat_fields`],
+//!   checked by [`within_host_limits`]).
 
 pub mod client_id;
 pub mod close_price;
@@ -19,6 +24,10 @@ pub mod funding;
 pub mod indicators;
 pub mod inventory;
 pub mod ioc;
+pub mod leg;
+pub mod plugin;
+pub mod report;
+pub mod taker;
 
 use bb_strategy_sdk::{Decimal, MAX_FIELD_TEXT, MAX_HEADLINE, OrderBook, Side};
 
@@ -33,6 +42,7 @@ pub use indicators::{
     Rsi, Sma,
 };
 pub use inventory::InventoryTracker;
+pub use report::{flat_fields, within_host_limits};
 
 /// The most characters a bot takes in a report's headline or one text field: past it the plugin faults.
 pub const MAX_REPORT_TEXT: usize = MAX_FIELD_TEXT;

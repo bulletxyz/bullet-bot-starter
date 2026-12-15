@@ -14,6 +14,7 @@ use url::Url;
 const ANTHROPIC_URL: &str = "https://api.anthropic.com";
 const ANTHROPIC_MODEL: &str = "claude-opus-5-5";
 const API_KEY: &str = "api_key";
+const INTERVAL_SECS: u64 = 3600;
 
 pub struct AiScore {
     provider: Provider,
@@ -165,7 +166,7 @@ impl DescribeSignal for AiScore {
             allowed_hosts: vec![],
             host_settings: vec!["base_url".into()],
             secrets: vec![API_KEY.into()],
-            default_interval_secs: 3600,
+            default_interval_secs: INTERVAL_SECS,
         }
     }
 }
@@ -248,6 +249,9 @@ impl AiScore {
         format!("{} to {}", self.min, self.max)
     }
 }
+
+// Hosts come from `base_url` (a host setting), so none is fixed here.
+bb_strategy_sdk::export_signal!(AiScore, hosts: &[], secrets: &[API_KEY], interval: INTERVAL_SECS);
 
 #[cfg(test)]
 #[path = "lib_tests.rs"]

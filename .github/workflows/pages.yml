@@ -1,11 +1,17 @@
-# Publishes site/ to GitHub Pages. GitHub strips claude:// links from rendered Markdown, so the
-# README's buttons point at site/deploy/ and site/build/, https pages that open claude:// for the visitor.
+# Publishes site/ to GitHub Pages, with the latest release's plugins.json at /plugins.json. GitHub
+# strips claude:// links from rendered Markdown, so the README's buttons point at site/deploy/ and
+# site/build/, https pages that open claude:// for the visitor. It runs when site/ changes and after
+# CI on main (whose publish job made a new release): this starter's only, as a copy may have no Pages.
 name: Pages
 
 on:
   push:
     branches: [main]
     paths: [site/**, .github/workflows/pages.yml]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -20,6 +26,10 @@ concurrency:
 jobs:
   deploy:
     name: Deploy site
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request'
+      && github.repository == 'bulletxyz/bullet-bot-starter')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -27,6 +37,17 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      # The latest release's catalogue (none yet: the site deploys without it).
+      - name: plugins.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release download --pattern plugins.json --dir site --clobber; then
+            jq -e '.schema == 1 and (.plugins | length > 0)' site/plugins.json >/dev/null
+          else
+            echo "::warning::No release with plugins.json yet: the site deploys without it."
+          fi
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
