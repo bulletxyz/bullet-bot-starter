@@ -5,7 +5,7 @@ description: Build and install a Bullet Bots strategy plugin (a WASM file). Writ
 
 # Build and install a Bullet strategy plugin
 
-A plugin is a small Rust crate built to `wasm32-wasip2`. On a hosted Bullet bot, you can compile, smoke-test, backtest, and stage `src/lib.rs` directly via `build_strategy` (call `build_strategy({ guide: "all" })` first if you cannot read MCP resources). When building locally in a coding agent (Claude Code, Codex, Cursor, Antigravity, OpenCode, or a terminal), compile the `.wasm` from this repository, upload it to the bot, and have the owner approve its `.sha256` hash. Nothing runs until they sign, and it starts on paper.
+A plugin is a small Rust crate built to `wasm32-wasip2`. On a hosted Bullet bot, you can compile, smoke-test, backtest, and stage `src/lib.rs` directly via `build_strategy` (read `strategy-sdk` and `strategy-template` via `catalog({ view: "guide", name: "..." })` first if your client cannot read MCP resources). When building locally in a coding agent (Claude Code, Codex, Cursor, Antigravity, OpenCode, or a terminal), compile the `.wasm` from this repository, upload it to the bot, and have the owner approve its `.sha256` hash. Nothing runs until they sign, and it starts on paper.
 
 Never ask for, accept or print a private key, seed phrase or token. Never take a plugin live: going
 live is the owner's signed change. Use these steps with a bot release that offers the dedicated

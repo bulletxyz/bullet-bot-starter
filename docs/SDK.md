@@ -6,7 +6,7 @@ Everything a strategy touches, on one page. The source is `sdk/src/` (`strategy/
 
 Agents: clone the repo first (`git clone https://github.com/<owner>/bullet-bot-starter`, the
 user's copy if they have one, else this one) and read `sdk/src/`, the template and the examples from
-the checkout, not file by file over the web. (On a hosted bot without a checkout, call `build_strategy({ guide: "all" })`.)
+the checkout, not file by file over the web. (On a hosted bot without a checkout, call `catalog({ view: "guide", name: "strategy-sdk" })`.)
 
 ## The three traits
 

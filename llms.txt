@@ -6,7 +6,7 @@
 
 ### Option 1: Hosted bots (`build_strategy`, no local Rust setup needed)
 
-1. Call `build_strategy({ guide: "all" })` (or read `bullet://docs/strategy-sdk`, `bullet://docs/strategy-template`, and `skill://bullet-build-strategy/SKILL.md` if your MCP client supports resources).
+1. Call `catalog({ view: "guide", name: "strategy-sdk" })` and `catalog({ view: "guide", name: "strategy-template" })` (or read MCP resources `bullet://docs/strategy-sdk`, `bullet://docs/strategy-template`, and `skill://bullet-build-strategy/SKILL.md`).
 2. Author pure Rust `src/lib.rs` against `bb_strategy_sdk` and `bb_strategy_support`.
 3. Call `build_strategy({ name, version, files, backtest, start_paper })` to compile remotely in a Firecracker sandbox, run smoke replay + candle backtest (up to 30,000 bars), and stage for 1-tap owner approval in paper mode.
 
