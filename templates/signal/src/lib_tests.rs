@@ -11,7 +11,7 @@ fn reads_a_number_from_the_declared_host() -> Result<(), StrategyError> {
             need, Need::Http(request)
                 if request.url == "https://example.com/number.json"
                     && request.method == Method::Get
-                    && request.auth.is_none()
+                    && request.auth.is_empty()
         ));
         Answer::Http(Ok(HttpResponse { status: 200, body: r#"{"value":42}"#.into() }))
     });

@@ -1,4 +1,4 @@
-# SDK cheat sheet
+# SDK cheat sheet (`bb:strategy@0.7.0`, `bb:signal@0.1.0`)
 
 Everything a strategy touches, on one page. The source is `sdk/src/` (`strategy/adapter.rs`, `types.rs`,
 `host/calls.rs`, `host/exchanges.rs`, `host/signals.rs`, `history/`, `strategy/describe.rs`, `testing.rs`); the template
@@ -6,14 +6,14 @@ Everything a strategy touches, on one page. The source is `sdk/src/` (`strategy/
 
 Agents: clone the repo first (`git clone https://github.com/<owner>/bullet-bot-starter`, the
 user's copy if they have one, else this one) and read `sdk/src/`, the template and the examples from
-the checkout, not file by file over the web.
+the checkout, not file by file over the web. (On a hosted bot without a checkout, call `build_strategy({ guide: "all" })`.)
 
 ## The three traits
 
 - `StrategyAdapter`: `start(view)` once before any event (an `Err` stops the build),
   `on_event(event, view)` for each event, `stop(view)` when the bot winds down (return
-  `CancelAll`), `report()` for the owner's page. Optional: `history()` and `warm_up(warmup)` for past
-  candles (below).
+  `CancelAll`), `report()` for the owner's page. Optional: `history()` / `warm_up(warmup)`,
+  multi-series `market_histories()` / `warm_up_market(symbol, need, warmup)`, and restart state persistence `save_state()` / `load_state(bytes)` (max `MAX_PLUGIN_STATE_BYTES` = 64 KiB).
 - `FromSettings::from_settings(json)`: build the strategy from the owner's settings (JSON text). An
   `Err` names what it can't use; the bot refuses the load.
 - `Describe`: `NAME` (the folder's name: lowercase letters, digits, `-`, `_`), `VERSION` (use
@@ -28,6 +28,7 @@ the checkout, not file by file over the web.
 | `now_ms` | The bot's clock (Unix ms). The only clock a strategy has. |
 | `exchanges` | One `ExchangeView` per venue the strategy declared, Bullet always among them. `view.exchange(venue)`, `view.market(venue, symbol)`; `view.sole_market(venue)` is the one market declared there (a strategy with no symbol setting trades Bullet's). |
 | `signals` | The latest value of each signal you declared (below), in declaration order; `view.signal(name)` finds one. |
+| `handed_over` | `Option<Handover>` (`{ from, position, avg_entry }`): present at `start` when `Descriptor.takes_position` is `true` and an earlier strategy handed off a live position; `None` otherwise. |
 | `limits`, `stop` | The bot's built-ins only (`None` for a plugin): the hard limits the bot holds the orders to (live), and its own stop, typed (what `path_stop` says in words). |
 
 An `ExchangeView` (`BULLET` is `"bullet"`):
@@ -56,9 +57,10 @@ A `MarketView`:
 
 | Event | Carries |
 |---|---|
-| `Market { exchange, symbol, event }` | Something in one market; `event` is one of the four below. |
+| `Market { exchange, symbol, event }` | Something in one market; `event` is one of the five below. |
 | `Book` | Nothing: the new book is in `view.market(exchange, symbol)`. |
 | `Mark(price)` | The venue's mark price for the symbol. |
+| `PublicTrade(PublicTrade)` | Public tape trade (`price`, `quantity`, `side`, `ts_ms`); delivered when `Descriptor.public_trades` is `true`. |
 | `Fill(Trade)` | One fill: `client_id`, `order_id`, `side`, `price`, `quantity` (this fill only, so it may be part of the order), `timestamp`. |
 | `Order(Order)` | An order update: `client_id`, `status` (`Open`, `PartiallyFilled`, `Filled`, `Cancelled`, `Rejected`), `quantity`, `filled_quantity`. |
 | `Tick` | Nothing. A tick's first round may carry a fresh `open_orders` / `positions` read. |
@@ -74,9 +76,9 @@ The bot's built-in strategies run on the same trait and also get `Reference`, `C
 
 - `On { exchange, intent }` (`Intent::on(BULLET, ..)`): an order intent on one exchange you declared, for one of
   its markets. `intent` is one of the six below.
-- `Place(NewOrder)`: `symbol`, `side`, `order_type` (`Limit`, `PostOnly`, `Market`), `price`,
+- `Place(NewOrder)`: `symbol`, `side`, `order_type` (`Limit`, `PostOnly`, `Market`, `Ioc`, `Fok`), `price`,
   `quantity`, `client_id`, `reduce_only`, `protect` (a stop and take-profit the venue holds for the
-  position once it fills; paper sends none).
+  position once it fills; paper sends none). Note: `Ioc` and `Fok` require a crossing limit `price > 0` and never rest.
 - `Cancel(CancelOrder)`: by venue `order_id`, or **by client id with `order_id` empty**
   (`order_id: String::new(), client_id: Some(id)`).
 - `Amend(AmendOrder)`: a cancel and a new order in one.
@@ -121,7 +123,7 @@ At most 64 intents a call.
 `::choice(path, choices, default_index, help)`, then `.tier(Tier::Limit)`,
 `.loosening(Loosening::Up)`, `.required()`), `settings_schema: schemars::schema_for!(Settings)`, and
 `exchanges` (`ExchangeNeed::new(venue)` per venue, `ExchangeNeed::new(BULLET)` always; the bot refuses a
-descriptor without it). `Tier::Limit` with `Loosening::Up` means
+descriptor without it). Use `..Descriptor::default()` for optional flags: `multi_symbol` (trade multiple Bullet symbols via `view.market(BULLET, symbol)`), `public_trades` (receive `MarketEvent::PublicTrade`), and `takes_position` (receive `View::handed_over`). `Tier::Limit` with `Loosening::Up` means
 raising it needs the owner's signature. Name settings as you like: the bot never reads one as its
 own limit (only a built-in names the bot limit a setting sets, with `Setting::caps`).
 
@@ -156,8 +158,8 @@ answers to test a complete tick.
 
 `history()` returns `Some(HistoryNeed { interval, want, need })` (`CandleInterval::M1` to `D1`, at
 most 999 bars). Before `start`, `warm_up` gets `Warmup::Loaded { candles, .. }` (oldest first) or
-`Warmup::Unavailable(why)`. See `strategies/sma/`. A built-in that needs more than one interval lists them in
-`histories()` and gets each in `warm_up_for(need, warmup)` (native only; a plugin has the one `history()`).
+`Warmup::Unavailable(why)`. See `strategies/sma/`. Strategies needing multiple intervals or symbols implement
+`histories()` (`Vec<HistoryNeed>`) / `warm_up_for(need, warmup)` or `market_histories()` (`Vec<MarketHistoryNeed>`, max 8 series via `MarketHistoryNeed::primary(need)` or `::for_symbol(symbol, need)`) / `warm_up_market(symbol, need, warmup)`.
 
 ## The report
 

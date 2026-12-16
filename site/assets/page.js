@@ -1,22 +1,23 @@
-// A page that opens Claude Code with one prompt: the text of its #prompt box. The prompt is fixed in
-// each page's HTML on purpose: never take it from the URL, or anyone could make a link on this domain
-// that opens Claude with their own instructions.
+// Populates optional Claude deep-links and copy-to-clipboard button without redirecting on page load.
 (function () {
   var box = document.getElementById("prompt");
+  if (!box) return;
   var prompt = box.value.trim();
   var q = encodeURIComponent(prompt);
   var app = "claude://code/new?q=" + q;
 
-  document.getElementById("open-app").href = app;
-  document.getElementById("open-web").href = "https://claude.ai/code?q=" + q;
+  var openApp = document.getElementById("open-app");
+  if (openApp) openApp.href = app;
+  var openWeb = document.getElementById("open-web");
+  if (openWeb) openWeb.href = "https://claude.ai/code?q=" + q;
 
   box.value = prompt;
   var fit = function () { box.style.height = "auto"; box.style.height = box.scrollHeight + 2 + "px"; };
   fit();
   window.addEventListener("resize", fit);
 
-  // The copy icon (bb.css's): two squares, a tick for two seconds once the copy took.
   var copy = document.getElementById("copy");
+  if (!copy) return;
   var icon = function (done) {
     copy.querySelector("path").setAttribute("d", done ? "M5 12.5l4.5 4.5L19 7.5" : "M9 9h10v10H9zM5 15V5h10");
     copy.classList.toggle("done", done);
@@ -34,6 +35,4 @@
     icon(true);
     setTimeout(function () { icon(false); }, 2000);
   });
-
-  location.href = app;
 })();

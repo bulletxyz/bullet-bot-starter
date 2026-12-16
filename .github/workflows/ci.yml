@@ -39,6 +39,8 @@ jobs:
       - name: Lock new strategies
         if: github.event_name != 'pull_request'
         run: cargo update --workspace
+      - name: Docs consistency
+        run: diff -u llms.txt site/llms.txt
       - name: Format
         run: |
           if ! cargo fmt --all --check; then
@@ -104,7 +106,7 @@ jobs:
           tag="plugins-${GITHUB_SHA::7}"
           base="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag"
           {
-            echo "Strategy plugins built from $GITHUB_SHA. To install one, tell your bot's Claude:"
+            echo "Strategy plugins built from $GITHUB_SHA. To install one, tell your connected AI agent:"
             echo "\"install the plugin at <url>, sha256 <sha256>\" (install_plugin_from_url)."
             for wasm in dist/*.wasm; do
               name=$(basename "$wasm" .wasm)
