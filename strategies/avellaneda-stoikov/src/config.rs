@@ -13,7 +13,7 @@ use serde::Deserialize;
 /// - `order_horizon_secs` (τ) — the finite horizon in the A-S formula. In crypto perps there's no
 ///   natural T; treat this as a tuning knob that scales the inventory-skew term. 60–300s is a
 ///   reasonable starting range.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AvellanedaStoikovConfig {
     /// Broker to trade against — name matches the one passed to
@@ -49,12 +49,25 @@ pub struct AvellanedaStoikovConfig {
     #[serde(default = "default_reference_stale_secs")]
     pub reference_stale_secs: u64,
 
-    /// Order quantity per quote.
+    /// Order quantity per quote. `0` with `order_usd` set: sized in USD instead.
+    #[serde(default)]
     pub order_size: Decimal,
 
     /// Hard position cap. Used both to normalize inventory for the skew
-    /// calculation and as a safety gate on the leaned side.
+    /// calculation and as a safety gate on the leaned side. `0` with
+    /// `max_position_usd` set: capped in USD instead.
+    #[serde(default)]
     pub max_position: Decimal,
+
+    /// Order size per quote in USD, converted to base units at the current mid
+    /// (rounded down to the market's step). `0` (default) = off: `order_size`.
+    #[serde(default)]
+    pub order_usd: Decimal,
+
+    /// Position cap in USD, converted to base units at the current mid. `0`
+    /// (default) = off: `max_position`.
+    #[serde(default)]
+    pub max_position_usd: Decimal,
 
     /// Optional target inventory in base units (default 0 = neutral).
     #[serde(default)]
@@ -152,7 +165,7 @@ pub struct AvellanedaStoikovConfig {
 }
 
 /// Fee-floor guardrail for the A-S strategy.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AsFees {
     pub maker_bps: Decimal,
@@ -231,11 +244,32 @@ impl ValidateConfig for AvellanedaStoikovConfig {
                 self.exchange
             ));
         }
-        if self.order_size <= Decimal::ZERO {
-            return Err("order_size must be positive".into());
+        if self.order_size < Decimal::ZERO
+            || self.max_position < Decimal::ZERO
+            || self.order_usd < Decimal::ZERO
+            || self.max_position_usd < Decimal::ZERO
+        {
+            return Err("order and position sizes must not be negative".into());
         }
-        if self.max_position < self.order_size {
+        if self.order_size.is_zero() && self.order_usd.is_zero() {
+            return Err("set order_size (base units) or order_usd".into());
+        }
+        if self.max_position.is_zero() && self.max_position_usd.is_zero() {
+            return Err("set max_position (base units) or max_position_usd".into());
+        }
+        // Both in the same unit: the cap must hold one order. Mixed units are checked at each
+        // quote's mid (a side whose cap is below one order quotes nothing).
+        if self.order_usd.is_zero()
+            && self.max_position_usd.is_zero()
+            && self.max_position < self.order_size
+        {
             return Err("max_position must be >= order_size".into());
+        }
+        if !self.order_usd.is_zero()
+            && !self.max_position_usd.is_zero()
+            && self.max_position_usd < self.order_usd
+        {
+            return Err("max_position_usd must be >= order_usd".into());
         }
         if self.gamma <= Decimal::ZERO {
             return Err("gamma must be positive".into());
@@ -358,6 +392,28 @@ pub fn settings() -> Vec<Setting> {
                 .loosening(Loosening::Up),
         )
         .required(),
+        Setting::of(
+            ParamSpec::decimal(
+                "order_usd",
+                whole(0),
+                any,
+                any,
+                "Quote size in USD at the current mid; 0 uses order_size.",
+            )
+            .tier(Tier::Limit)
+            .loosening(Loosening::Up),
+        ),
+        Setting::of(
+            ParamSpec::decimal(
+                "max_position_usd",
+                whole(0),
+                any,
+                any,
+                "Position cap in USD at the current mid; 0 uses max_position.",
+            )
+            .tier(Tier::Limit)
+            .loosening(Loosening::Up),
+        ),
         model(
             "inventory_target",
             whole(0),

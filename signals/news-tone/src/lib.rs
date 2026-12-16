@@ -12,6 +12,7 @@ const HOST: &str = "api.gdeltproject.org";
 const DEFAULT_HOURS: u32 = 24;
 const MAX_HOURS: u32 = 72;
 const MAX_QUERY_CHARS: usize = 200;
+const INTERVAL_SECS: u64 = 900;
 
 pub struct NewsTone {
     query: String,
@@ -65,7 +66,7 @@ impl DescribeSignal for NewsTone {
             allowed_hosts: vec![HOST.into()],
             host_settings: vec![],
             secrets: vec![],
-            default_interval_secs: 900,
+            default_interval_secs: INTERVAL_SECS,
         }
     }
 }
@@ -140,6 +141,8 @@ struct Point {
     date: String,
     value: Decimal,
 }
+
+bb_strategy_sdk::export_signal!(NewsTone, hosts: &[HOST], secrets: &[], interval: INTERVAL_SECS);
 
 #[cfg(test)]
 #[path = "lib_tests.rs"]

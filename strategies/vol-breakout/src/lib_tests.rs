@@ -164,3 +164,34 @@ fn entry_client_id_is_decimal_u64() {
     assert!(cid.parse::<u64>().is_ok(), "non-u64 entry client_id: {cid}");
     assert!(bb_strategy_support::is_own(cid));
 }
+
+#[test]
+fn defaults_are_conservative_for_a_taker_paying_the_spread() {
+    let s = VolBreakoutSettings::default();
+    assert_eq!(
+        (s.breakout_buffer_bps, s.cooldown_mins, s.slippage_bps, s.max_spread_bps),
+        (d("10"), 60, d("10"), d("20"))
+    );
+    assert!(
+        VolBreakoutSettings { max_spread_bps: d("0"), ..Default::default() }.validate().is_err()
+    );
+    assert!(VolBreakoutSettings { cooldown_mins: 0, ..Default::default() }.validate().is_err());
+}
+
+#[test]
+fn a_wide_spread_blocks_the_breakout_entry() {
+    let settings =
+        VolBreakoutSettings { lookback_bars: 5, trade_usd: d("100"), ..Default::default() };
+    let mut sim = host_with(settings, "99.95", "100.05");
+    sim.strategy.warm_up(Warmup::Loaded {
+        candles: channel_candles(5, "100", "95"),
+        source: "test".into(),
+        now_ms: START,
+    });
+    sim.start().unwrap();
+    // Mid 100.5 clears the channel, but the book is 1% wide.
+    sim.market.set_book(Some(book("100", "101", "50")));
+    assert!(placed(&sim.send(&on_bullet(SYM, MarketEvent::Book))).is_empty());
+    sim.market.set_book(Some(book("100.45", "100.55", "50")));
+    assert_eq!(placed(&sim.send(&on_bullet(SYM, MarketEvent::Book))).len(), 1);
+}

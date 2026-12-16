@@ -6,6 +6,7 @@ use bb_strategy_sdk::{Decimal, FromSettings, StrategyError};
 use serde::Deserialize;
 
 const HOST: &str = "api.alternative.me";
+const INTERVAL_SECS: u64 = 3600;
 
 pub struct FearGreed;
 
@@ -32,7 +33,7 @@ impl DescribeSignal for FearGreed {
             allowed_hosts: vec![HOST.into()],
             host_settings: vec![],
             secrets: vec![],
-            default_interval_secs: 3600,
+            default_interval_secs: INTERVAL_SECS,
         }
     }
 }
@@ -85,6 +86,8 @@ struct IndexEntry {
     value: String,
     timestamp: String,
 }
+
+bb_strategy_sdk::export_signal!(FearGreed, hosts: &[HOST], secrets: &[], interval: INTERVAL_SECS);
 
 #[cfg(test)]
 #[path = "lib_tests.rs"]

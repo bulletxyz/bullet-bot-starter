@@ -45,6 +45,7 @@
 - [`strategies/sma`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/sma): Minimal moving-average example warming up on up to 999 historical candles.
 - [`support/`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/support): `bb-strategy-support` pure indicators (`Sma`, `Ema`, `Rsi`, `Atr`, `Bollinger`, `Donchian`, `RollingZScore`, `CandleResampler`), rounding (`floor_to_step`, `round_to_tick`, `sqrt_decimal`), and execution helpers (`OrderSlot`, `QuotePair`, `TrailingStop`, `TwapSchedule`).
 - [`signals/`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/signals): Reference `bb:signal@0.1.0` plugins (`fear-greed`, `news-tone`, `ai-score`).
+- [Prebuilt plugins](https://github.com/bulletxyz/bullet-bot-starter/releases/latest): Every plugin change on `main` publishes a `plugins-<commit>` release with each strategy and signal `.wasm` and its sha256 (install with `install_plugin_from_url`); the machine-readable catalogue (`schema` 1: name, kind, version, url, sha256) is at https://bulletxyz.github.io/bullet-bot-starter/plugins.json.
 
 ## Host-Enforced Safety Rules
 

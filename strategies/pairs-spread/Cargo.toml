@@ -1,0 +1,28 @@
+[package]
+license.workspace = true
+name = "bb-strategy-pairs-spread"
+version = "0.1.1"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Dollar-neutral pairs trade on two Bullet markets: a rolling hedge ratio and the log spread's z-score"
+
+[lints]
+workspace = true
+
+[lib]
+# cdylib: the wasm32-wasip2 component; rlib: native tests and hosts.
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+bb-strategy-sdk = { workspace = true }
+bb-strategy-support = { workspace = true }
+# `maths`: the natural log of a price, in fixed point.
+rust_decimal = { workspace = true, features = ["maths"] }
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+bb-strategy-sdk = { workspace = true, features = ["testing"] }

@@ -50,7 +50,15 @@ pub struct SimpleFundingStatus {
 }
 
 impl bb_strategy_sdk::StrategyReport for SimpleFundingStatus {
-    bb_strategy_sdk::typed_report!();
+    /// Its fields within a plugin host's limits (nested values by path, lists counted, text
+    /// clipped); its JSON is the whole status.
+    fn fields(&self) -> Vec<bb_strategy_sdk::ReportField> {
+        bb_strategy_support::flat_fields(self)
+    }
+
+    fn typed(&self) -> Option<&dyn bb_strategy_sdk::ErasedSerialize> {
+        Some(self)
+    }
     fn headline(&self) -> String {
         let s = &self.status;
         let flag = |k: &str| s.get(k).and_then(serde_json::Value::as_bool).unwrap_or(false);

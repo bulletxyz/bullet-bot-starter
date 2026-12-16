@@ -7,7 +7,8 @@ plugins, and the docs for setting the bot up. No crate here depends on the bot.
 
 ```sh
 just test            # native tests: SDK, examples, the built-ins and their parity replay
-just build [name]    # dist/<name>.wasm + .sha256 (the folder name is the plugin's name)
+just build [name]    # dist/<name>.wasm + .sha256, every strategy and signal plugin without a name
+                     # (a strategy's name is its folder's; a signal's is its folder's with - as _)
 just new <name>      # strategies/<name>/ from templates/strategy
 just ci              # fmt, clippy -D warnings, tests, build
 ```
@@ -21,15 +22,17 @@ just ci              # fmt, clippy -D warnings, tests, build
 - `support/`: small pure helpers shared across strategies (`indicators`, `execution`, client ids,
   inventory tracker, `floor_to_step`, `round_to_tick`, `sqrt_decimal`, IOC price cap, close price,
   funding math).
-- `strategies/<name>/`: one crate each. `dip-buy-dca`, `wick-scalp`, `vol-breakout`, `ladder`, and
-  `sma` are example WASM plugins. `grid`, `rsi-momentum`,
+- `strategies/<name>/`: one crate each. `ladder` and `sma` are example WASM plugins. `grid`, `rsi-momentum`,
   `simple-mm` (the market maker), `avellaneda-stoikov`, `funding-arb` and `simple-funding` are the bot's own
-  built-ins: it imports them as git dependencies and runs them natively; they also build for `wasm32-wasip2`, but
-  are not plugins yet. `parity/`: the recorded calls of the built-ins (grid, rsi-momentum) and their replay. Keep them green; a change that makes a
+  built-ins: it imports them as git dependencies and runs them natively. `grid`, `rsi-momentum`,
+  `avellaneda-stoikov` and `simple-funding` are plugins too, through `support/src/plugin.rs` (each crate's
+  `src/plugin.rs`); `simple-mm` and `funding-arb` are not. The other plugins are `dip-buy-dca`, `vol-breakout`,
+  `wick-scalp`, `ma-trend`, `pairs-spread` (two markets) and `signal-tilt` (reads the three signals); each has a
+  README with its markets, settings, rules and risk controls: keep it in step with the defaults. `parity/`: the recorded calls of the built-ins (grid, rsi-momentum) and their replay. Keep them green; a change that makes a
   fixture differ is a change in behaviour: say so in that strategy's `AGENTS.md`.
 - `signals/<name>/`: signal sources. The bot schedules them and performs their requests.
   `just new-signal <name>` generates a crate with `export_signal!`. `just build-signal <name>` builds a
-  `bb:signal@0.1.0` component. Keep released WIT and its payload encoding frozen.
+  `bb:signal@0.1.0` component; `fear-greed`, `news-tone` and `ai-score` are plugins (`fear_greed.wasm`, ...). Keep released WIT and its payload encoding frozen.
   See [Make a signal](docs/MAKE-A-SIGNAL.md).
 - `docs/`: [making](docs/MAKE-A-STRATEGY.md) and [installing](docs/INSTALL.md) a strategy, the
   [SDK cheat sheet](docs/SDK.md),
@@ -39,8 +42,10 @@ just ci              # fmt, clippy -D warnings, tests, build
   `DEPLOY-WITH-CLAUDE.md` (the GitHub Pages `site/deploy/` prompt still links its raw URL on `main`: never move it).
 - `skills/bullet-wasm-plugin/SKILL.md`: building and installing a plugin in MCP / coding agents (linked
   from `site/build/`). Keep it in step with the build. The bot links this path:
-  never move it. `.github/workflows/ci.yml` also publishes a fork's plugins as a `plugins-<commit>`
-  release on each push to its `main`; the guides don't send anyone there.
+  never move it. `.github/workflows/ci.yml` also publishes the plugins (this starter's and a fork's) as a
+  `plugins-<commit>` release with `plugins.json` (`scripts/plugins-json.sh <tag> <commit>`), which
+  `pages.yml` serves at `/plugins.json`; keep its fields (`schema` 1) stable. It publishes
+  on each push to `main`; the guides don't send anyone there.
 
 - `skills/bullet-build-signal/SKILL.md`: building a signal source from `just new-signal <name>`.
 

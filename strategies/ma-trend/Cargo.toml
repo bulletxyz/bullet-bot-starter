@@ -1,0 +1,26 @@
+[package]
+license.workspace = true
+name = "bb-strategy-ma-trend"
+version = "0.1.1"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "EMA/SMA crossover trend follower on hourly candles with an ATR trailing stop, a dollar cap and a cooldown"
+
+[lints]
+workspace = true
+
+[lib]
+# cdylib: the wasm32-wasip2 component; rlib: native tests and hosts.
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+bb-strategy-sdk = { workspace = true }
+bb-strategy-support = { workspace = true }
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+bb-strategy-sdk = { workspace = true, features = ["testing"] }

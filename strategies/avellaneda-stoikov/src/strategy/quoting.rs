@@ -20,6 +20,11 @@ use crate::strategy::slots::{InFlight, Plan, QuoteSlot};
 
 type Target = (Side, usize, Decimal, Decimal);
 
+/// `usd` in base units at `mid`; `None` when `usd` is 0 (off) or `mid` is not a price.
+fn in_base(usd: Decimal, mid: Decimal) -> Option<Decimal> {
+    (!usd.is_zero() && mid > Decimal::ZERO).then(|| usd / mid)
+}
+
 impl AvellanedaStoikov {
     #[expect(
         clippy::cast_precision_loss,
@@ -31,7 +36,7 @@ impl AvellanedaStoikov {
         let gamma = self.config.gamma.to_f64()?;
         let kappa = self.config.kappa.to_f64()?;
         let tau = self.config.order_horizon_secs as f64;
-        let max_pos = self.config.max_position.to_f64()?;
+        let max_pos = self.max_position_at(mid).to_f64()?;
         let target = self.config.inventory_target.to_f64().unwrap_or(0.0);
         let pos = position.to_f64()?;
         let inv_norm = if max_pos > 0.0 { (pos - target) / max_pos } else { 0.0 };
@@ -64,12 +69,29 @@ impl AvellanedaStoikov {
         }
     }
 
-    fn size_for_level(&self, level: usize) -> Decimal {
-        let step = self.config.order_level_amount_step;
-        if step.is_zero() {
-            return self.config.order_size;
+    /// `order_usd` at `mid` when it is set, else `order_size`.
+    pub(crate) fn order_size_at(&self, mid: Decimal) -> Decimal {
+        in_base(self.config.order_usd, mid).unwrap_or(self.config.order_size)
+    }
+
+    /// `max_position_usd` at `mid` when it is set, else `max_position`.
+    pub(crate) fn max_position_at(&self, mid: Decimal) -> Decimal {
+        in_base(self.config.max_position_usd, mid).unwrap_or(self.config.max_position)
+    }
+
+    /// A level's size at `mid`; one sized in USD is rounded down to the market's `step`.
+    fn size_for_level(&self, level: usize, mid: Decimal, step: Option<Decimal>) -> Decimal {
+        let base = self.order_size_at(mid);
+        let amount_step = self.config.order_level_amount_step;
+        let size = if amount_step.is_zero() {
+            base
+        } else {
+            base * (Decimal::ONE + amount_step * Decimal::from(level as u64))
+        };
+        match step.filter(|s| *s > Decimal::ZERO && !self.config.order_usd.is_zero()) {
+            Some(step) => ((size / step).floor() * step).normalize(),
+            None => size,
         }
-        self.config.order_size * (Decimal::ONE + step * Decimal::from(level as u64))
     }
 
     /// Diff `targets` against the tracked slots and compute the minimal set of operations needed
@@ -225,12 +247,18 @@ impl AvellanedaStoikov {
             return Vec::new();
         };
 
-        let can_buy = position < self.config.max_position;
-        let can_sell = position > -self.config.max_position;
+        let max_position = self.max_position_at(mid);
+        let can_buy = position < max_position;
+        let can_sell = position > -max_position;
+        let step = self.shown(view).and_then(|m| m.facts.step_size);
 
         let mut targets: Vec<Target> = Vec::new();
         for rung in &rungs {
-            let size = self.size_for_level(rung.level);
+            let size = self.size_for_level(rung.level, mid, step);
+            if size <= Decimal::ZERO {
+                tracing::debug!(level = rung.level, "order_usd is below one step at this mid");
+                continue;
+            }
             if can_buy {
                 let Some(bid_price) = Decimal::from_f64(rung.bid) else {
                     tracing::error!("Non-finite bid from A-S ladder");

@@ -55,6 +55,13 @@ impl SimpleFunding {
         Self { idle: Some(strategy), flow: None, queue: VecDeque::new(), shared, report }
     }
 
+    /// Issue client ids from `now_ms` (the bot's clock) on, before the start.
+    pub fn reseed_client_ids(&mut self, now_ms: u64) {
+        if let Some(actor) = self.idle.as_mut() {
+            actor.reseed_client_ids(now_ms);
+        }
+    }
+
     /// What the host shows now: the bot's time and the exchange's facts. `false` when it shows no
     /// exchange: no data, so the facts an earlier view showed are cleared, never acted on.
     fn see(&self, view: &View<'_>) -> bool {

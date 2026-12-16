@@ -11,7 +11,9 @@
 //! and the venue reads.
 
 pub mod config;
+mod describe;
 pub mod model;
+mod plugin;
 pub mod report;
 pub mod strategy;
 pub mod volatility;
@@ -19,3 +21,5 @@ pub mod volatility;
 pub use config::{AvellanedaStoikovConfig, settings};
 pub use report::AvellanedaStoikovReport;
 pub use strategy::AvellanedaStoikov;
+
+bb_strategy_sdk::export_strategy!(bb_strategy_support::plugin::Plugin<AvellanedaStoikov>);

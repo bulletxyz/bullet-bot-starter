@@ -15,11 +15,15 @@ pub mod adapter;
 pub mod config;
 pub mod cost;
 pub mod decide;
+mod describe;
 pub mod limits;
 pub mod plan;
+mod plugin;
 
 pub use actor::day::{DayState, KEY_DAY_STATE};
 pub use actor::report::{ReportSink, SimpleFundingReport, SimpleFundingStatus};
 pub use actor::{Controls, SimpleFundingActor, VENUE};
 pub use adapter::SimpleFunding;
 pub use config::{SimpleFundingConfig, settings};
+
+bb_strategy_sdk::export_strategy!(bb_strategy_support::plugin::Plugin<SimpleFunding>);

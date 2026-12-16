@@ -1,22 +1,14 @@
 #!/usr/bin/env bash
-# Builds every strategy in strategies/ into a WASM component (wasm32-wasip2, release) and puts it
-# in dist/ as <name>.wasm, with <name>.wasm.sha256 and dist/SHA256SUMS. The folder name is the
-# strategy's name: what the bot shows and what the owner signs.
+# Builds every plugin in strategies/ and signals/ into a WASM component (wasm32-wasip2, release)
+# and puts it in dist/ as <name>.wasm, with <name>.wasm.sha256 and dist/SHA256SUMS. A strategy's
+# name is its folder's; a signal's is its folder's with `-` as `_` (a signal name is a-z, 0-9 and
+# `_`): what the bot shows and what the owner signs.
 #
-# Usage: scripts/build.sh [--signal] [name ...] (no names: every strategy)
+# Usage: scripts/build.sh [--signal] [name ...] (no names: every strategy and signal plugin)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export LC_ALL=C
-kind=strategy
-dir=strategies
-if [[ ${1:-} == --signal ]]; then
-  kind=signal
-  dir=signals
-  shift
-  [ "$#" -gt 0 ] || { echo "Give the signal's name." >&2; exit 1; }
-fi
-
 target=wasm32-wasip2
 sysroot=$(rustc --print sysroot)
 if [ ! -d "$sysroot/lib/rustlib/$target" ]; then
@@ -24,12 +16,21 @@ if [ ! -d "$sysroot/lib/rustlib/$target" ]; then
   exit 1
 fi
 
-# Only crates with a cdylib are plugins; the rest are the bot's built-ins.
-if [ $# -gt 0 ]; then
-  names=("$@")
+# kind:folder of each plugin. Only crates with a cdylib are plugins; the rest are built-ins.
+plugins=()
+if [[ ${1:-} == --signal ]]; then
+  shift
+  [ "$#" -gt 0 ] || { echo "Give the signal's name." >&2; exit 1; }
+  for name in "$@"; do
+    folder=$name
+    [ -d "signals/$folder" ] || folder=${name//_/-}
+    plugins+=("signal:$folder")
+  done
+elif [ $# -gt 0 ]; then
+  for name in "$@"; do plugins+=("strategy:$name"); done
 else
-  names=()
-  for d in strategies/*/; do grep -q cdylib "$d/Cargo.toml" && names+=("$(basename "$d")"); done
+  for d in strategies/*/; do grep -q cdylib "$d/Cargo.toml" && plugins+=("strategy:$(basename "$d")"); done
+  for d in signals/*/; do grep -q cdylib "$d/Cargo.toml" && plugins+=("signal:$(basename "$d")"); done
 fi
 
 sha() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
@@ -40,11 +41,15 @@ field() {
   echo "$v"
 }
 
+dir_of() { if [[ $1 == signal ]]; then echo signals; else echo strategies; fi; }
+name_of() { if [[ $1 == signal ]]; then echo "${2//-/_}"; else echo "$2"; fi; }
+
 packages=()
-for name in "${names[@]}"; do
-  manifest="$dir/$name/Cargo.toml"
-  [ -f "$manifest" ] || { echo "no $kind named $name ($dir/$name)" >&2; exit 1; }
-  grep -q cdylib "$manifest" || { echo "$name is a built-in, not a plugin" >&2; exit 1; }
+for plugin in "${plugins[@]}"; do
+  kind=${plugin%%:*} folder=${plugin#*:}
+  manifest="$(dir_of "$kind")/$folder/Cargo.toml"
+  [ -f "$manifest" ] || { echo "no $kind named $folder ($manifest)" >&2; exit 1; }
+  grep -q cdylib "$manifest" || { echo "$folder is a built-in, not a plugin" >&2; exit 1; }
   packages+=(-p "$(field name "$manifest")")
 done
 
@@ -62,8 +67,10 @@ mkdir -p dist
 # Written again once every plugin passed, so a refused build leaves none that is wrong.
 rm -f dist/SHA256SUMS
 printf '\n%-20s %-9s %s\n' name version sha256
-for name in "${names[@]}"; do
-  manifest="$dir/$name/Cargo.toml"
+for plugin in "${plugins[@]}"; do
+  kind=${plugin%%:*} folder=${plugin#*:}
+  name=$(name_of "$kind" "$folder")
+  manifest="$(dir_of "$kind")/$folder/Cargo.toml"
   crate=$(field name "$manifest" | tr - _)
   version=$(field version "$manifest")
   cp "${CARGO_TARGET_DIR:-target}/$target/release/$crate.wasm" "dist/$name.wasm"
@@ -74,7 +81,7 @@ for name in "${names[@]}"; do
   fi
   if ! tr '\n' '|' < "dist/$name.wasm" | grep -a -F "$label" >/dev/null; then
     echo "dist/$name.wasm is not labelled $name $version:" \
-      "use the folder's name and the Cargo.toml version in the plugin descriptor" >&2
+      "use the plugin's name and the Cargo.toml version in the plugin descriptor" >&2
     rm -f "dist/$name.wasm" "dist/$name.wasm.sha256"
     exit 1
   fi

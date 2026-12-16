@@ -60,3 +60,20 @@ fn the_headline_says_the_range_and_the_levels() {
     assert_eq!(stopped.headline(), "stopped: daily loss stop");
     assert_eq!(grid_report(false).paper_inputs(), None, "a grid doesn't quote one size");
 }
+
+/// A grid of many levels, a long warm-up note and a long stop reason: its fields stay within a
+/// plugin host's limits (the levels counted, not listed), while its JSON lists every level.
+#[test]
+fn a_full_grid_reports_within_the_hosts_limits() {
+    let mut report = grid_report(false);
+    let level = report.levels[0].clone();
+    report.levels = (0..60).map(|index| GridLevel { index, ..level.clone() }).collect();
+    report.history = Some("h".repeat(500));
+    report.stopped = Some("s".repeat(500));
+    bb_strategy_support::within_host_limits(&report).unwrap();
+    let fields = report.fields();
+    let count = fields.iter().find(|f| f.name == "levels_count").map(|f| f.value.clone());
+    assert_eq!(count, Some(bb_strategy_sdk::FieldValue::Number(Decimal::from(60))));
+    assert!(fields.iter().any(|f| f.name == "pnl.total"));
+    assert_eq!(report.json()["levels"].as_array().map(Vec::len), Some(60));
+}

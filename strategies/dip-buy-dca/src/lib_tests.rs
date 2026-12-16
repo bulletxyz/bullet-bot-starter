@@ -402,3 +402,69 @@ fn save_state_and_load_state_round_trips_timing_and_ignores_invalid_bytes() {
     assert_eq!(rebuilt.strategy.buys, 1);
     assert_eq!(rebuilt.strategy.started_ms, START);
 }
+
+#[test]
+fn defaults_are_conservative_for_a_taker_paying_the_spread() {
+    let s = DipBuyDcaSettings::default();
+    assert_eq!((s.cooldown_mins, s.slippage_bps, MAX_SPREAD_BPS), (240, d("10"), d("20")));
+    assert!(s.stop_loss_pct > Decimal::ZERO && s.max_usd <= d("200"));
+}
+
+#[test]
+fn a_wide_spread_blocks_dip_buys_and_dca() {
+    let settings = DipBuyDcaSettings { dip_pct: d("3"), interval_hours: 0, ..Default::default() };
+    let mut sim = host_with(settings, "99", "101");
+    sim.strategy.warm_up(Warmup::Loaded {
+        candles: vec![Candle {
+            open_ms: START - MS_PER_HOUR,
+            open: d("100"),
+            high: d("105"),
+            low: d("99"),
+            close: d("100"),
+            volume: d("10"),
+        }],
+        source: "test".into(),
+        now_ms: START,
+    });
+    // A 4.8% dip, but a 2% wide book.
+    assert!(placed(&sim.start().unwrap()).is_empty());
+    assert!(sim.strategy.report().headline().contains("spread 200 bps"));
+    sim.market.set_book(Some(book("99.95", "100.05", "10")));
+    assert_eq!(placed(&sim.send(&book_event())).len(), 1);
+    assert_eq!(sim.strategy.report().waiting, None);
+}
+
+/// $25 of a $45 000 coin is 0.00055: below a 0.001 lot it can't be bought, and the report says
+/// so rather than watching in silence.
+#[test]
+fn a_buy_below_one_lot_is_not_sent_and_the_report_says_why() {
+    let settings = DipBuyDcaSettings { dip_pct: d("3"), interval_hours: 0, ..Default::default() };
+    let mut sim = host_with(settings, "45000", "45001");
+    sim.strategy.warm_up(Warmup::Loaded {
+        candles: vec![Candle {
+            open_ms: START - MS_PER_HOUR,
+            open: d("47000"),
+            high: d("48000"),
+            low: d("46900"),
+            close: d("47000"),
+            volume: d("10"),
+        }],
+        source: "test".into(),
+        now_ms: START,
+    });
+    assert!(placed(&sim.start().unwrap()).is_empty());
+    let report = sim.strategy.report();
+    let waiting = report.waiting.clone().expect("a reason");
+    assert!(waiting.contains("dip buy due") && waiting.contains("below one lot"), "{waiting}");
+    assert!(report.headline().contains("below one lot"));
+    let field = report.fields().into_iter().find(|f| f.name == "waiting").expect("waiting field");
+    assert!(
+        matches!(field.value, bb_strategy_sdk::FieldValue::Text(t) if t.len() <= MAX_FIELD_TEXT)
+    );
+}
+
+#[test]
+fn the_plugin_declares_no_symbol_the_bot_never_passes() {
+    let paths: Vec<String> = DipBuyDca::describe().settings.into_iter().map(|s| s.path).collect();
+    assert!(!paths.iter().any(|p| p == "symbol"), "{paths:?}");
+}

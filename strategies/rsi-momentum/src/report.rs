@@ -24,7 +24,15 @@ pub struct RsiReport {
 }
 
 impl StrategyReport for RsiReport {
-    bb_strategy_sdk::typed_report!();
+    /// Its fields within a plugin host's limits (nested values by path, lists counted, text
+    /// clipped); its JSON is the whole struct.
+    fn fields(&self) -> Vec<bb_strategy_sdk::ReportField> {
+        bb_strategy_support::flat_fields(self)
+    }
+
+    fn typed(&self) -> Option<&dyn bb_strategy_sdk::ErasedSerialize> {
+        Some(self)
+    }
     fn headline(&self) -> String {
         if self.close_failing {
             return format!("{}: a close keeps failing, retrying every tick", self.symbol);

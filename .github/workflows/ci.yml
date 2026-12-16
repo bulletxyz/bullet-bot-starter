@@ -1,7 +1,8 @@
-# Builds every strategy into a WASM component, runs the tests, and uploads the components with
-# their sha256 (the hash an owner signs). On a push to your copy's main (or a manual run) it also
-# publishes them as a GitHub release, a link a bot installs from (`install_plugin_from_url`). Pinned
-# actions; the toolchain is rust-toolchain.toml's.
+# Builds every strategy and signal into a WASM component, runs the tests, and uploads the components
+# with their sha256 (the hash an owner signs). On a push to main (this starter's or your copy's) or a
+# manual run it also publishes them as a GitHub release, a link a bot installs from
+# (`install_plugin_from_url`), with plugins.json, their catalogue; Pages then serves it at
+# /plugins.json (pages.yml). Pinned actions; the toolchain is rust-toolchain.toml's.
 name: CI
 
 on:
@@ -60,6 +61,10 @@ jobs:
         run: scripts/build.sh
       - name: Build and verify the signal template
         run: bash scripts/build-signal-fixture.sh target/signal_fixture.wasm
+      - name: Every component under 4 MiB
+        run: |
+          big=$(find dist -name '*.wasm' -size +4194303c)
+          [ -z "$big" ] || { echo "::error::Over 4 MiB: $big"; exit 1; }
       - name: Hashes
         run: cat dist/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -79,15 +84,17 @@ jobs:
           cargo clippy --workspace --all-targets -- -D warnings
           cargo test -p bb-strategy-template-check
 
-  # Your copy's plugins as a release, `plugins-<commit>`, marked latest: each `.wasm` with its
-  # `.sha256`, and the notes list each plugin's version, sha256 and download link. Needs no
-  # secret. Not on this starter's own pushes (a manual run publishes there too).
+  # The plugins as a release, `plugins-<commit>`, marked latest, when any plugin's bytes changed since
+  # the latest release (a manual run always publishes): each `.wasm` with its `.sha256`, plugins.json
+  # (scripts/plugins-json.sh), and notes (scripts/release-notes.sh) with what changed, each plugin's
+  # download, hash and an "Import with Claude" link. Needs no secret. On every push to main, this
+  # starter's and a copy's.
   publish:
     name: Publish the plugins
     needs: build
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && github.repository != 'bulletxyz/bullet-bot-starter')
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -98,31 +105,49 @@ jobs:
         with:
           name: strategies-wasm
           path: dist
+      - name: Catalogue (plugins.json)
+        run: scripts/plugins-json.sh "plugins-${GITHUB_SHA::7}" "$GITHUB_SHA"
+      - name: Notes, against the latest release
+        id: notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          prev=""
+          if gh release download --pattern plugins.json --output /tmp/previous-plugins.json 2>/dev/null; then
+            prev=/tmp/previous-plugins.json
+          fi
+          set +e
+          scripts/release-notes.sh "$prev"
+          status=$?
+          set -e
+          if [ "$status" = 3 ] && [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "No plugin changed since the latest release: nothing published." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$status" = 3 ]; then
+            # A manual run republishes unchanged plugins; notes and title still say so.
+            scripts/release-notes.sh ""
+          elif [ "$status" != 0 ]; then
+            exit "$status"
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
       - name: Release
+        if: steps.notes.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           tag="plugins-${GITHUB_SHA::7}"
-          base="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag"
-          {
-            echo "Strategy plugins built from $GITHUB_SHA. To install one, tell your connected AI agent:"
-            echo "\"install the plugin at <url>, sha256 <sha256>\" (install_plugin_from_url)."
-            for wasm in dist/*.wasm; do
-              name=$(basename "$wasm" .wasm)
-              version=$(sed -n 's/^version = "\(.*\)"/\1/p' "strategies/$name/Cargo.toml" | head -1)
-              echo
-              echo "- **$name** $version"
-              echo "  url: $base/$name.wasm"
-              echo "  sha256: $(cut -d' ' -f1 "$wasm.sha256")"
-            done
-          } > notes.md
+          title=$(cat dist/release-title.txt)
+          files=(dist/*.wasm dist/*.sha256 dist/SHA256SUMS dist/plugins.json)
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/*.wasm dist/*.sha256 dist/SHA256SUMS --clobber
-            gh release edit "$tag" --notes-file notes.md
+            gh release upload "$tag" "${files[@]}" --clobber
+            gh release edit "$tag" --title "$title" --notes-file dist/release-notes.md
           else
-            gh release create "$tag" dist/*.wasm dist/*.sha256 dist/SHA256SUMS \
-              --target "$GITHUB_SHA" --title "Plugins $tag" --notes-file notes.md --latest
+            gh release create "$tag" "${files[@]}" \
+              --target "$GITHUB_SHA" --title "$title" --notes-file dist/release-notes.md --latest
           fi
-          { echo "Released: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag"; echo; cat notes.md; } \
-            >> "$GITHUB_STEP_SUMMARY"
+          { echo "Released: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag"; echo; \
+            cat dist/release-notes.md; } >> "$GITHUB_STEP_SUMMARY"

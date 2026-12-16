@@ -90,6 +90,11 @@ impl RsiMomentum {
         }
     }
 
+    /// Issue client ids from `now_ms` (the bot's clock) on: a plugin has no wall clock to seed them from in `new`.
+    pub fn reseed_client_ids(&mut self, now_ms: u64) {
+        self.client_ids = ClientIdIssuer::own(now_ms);
+    }
+
     fn fresh_mark(&self, now_ms: u64) -> Option<Decimal> {
         let limit = self.config.stale_secs.saturating_mul(1_000);
         self.mark.filter(|(_, at)| now_ms.saturating_sub(*at) <= limit).map(|(m, _)| m)
