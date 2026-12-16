@@ -1,9 +1,10 @@
 # Self-host your bot
 
-Want Bullet to host your bot instead? See [Hosted by Bullet](../README.md#1-get-your-bot)
-(invite-only).
+Want Bullet to host your bot instead? Open [bullet.xyz/bots](https://www.bullet.xyz/bots) — works
+across Claude, ChatGPT, Codex, Cursor, Antigravity, Grok, and any MCP client.
 
-Use these steps with a bot release that serves `/claim` and shows **Connect Claude** at its root.
+Use these steps when running your own Docker or Render deployment (serves `/claim` and the bot
+connection page at its root).
 
 ## Docker
 
@@ -23,14 +24,14 @@ they are lost with the container.
 
 The first start makes the bot's trading key and stores it in the state database.
 
-Set up a public HTTPS address before [connecting Claude](#reach-it-from-claude). With
+Set up a public HTTPS address before [connecting your AI client](#reach-it-from-your-mcp-client). With
 `BB_ALLOWED_WALLETS` set, start at the connection step. For an unowned bot, open its private claim
 link from the logs (`/claim#claim=…`) and sign with your wallet first.
 
 When you're ready to go live:
 
-1. Ask Claude to take your instance live.
-2. Open the **Go live** link from Claude.
+1. Ask your connected AI client to take your instance live.
+2. Open the **Go live** link it sends.
 3. Follow the funding and delegation steps shown there.
 4. Sign the go-live approval with your wallet.
 
@@ -41,9 +42,9 @@ When you're ready to go live:
 3. Open **Logs** for `bullet-bot`.
 4. Open the claim link (`/claim#claim=…`).
 5. Sign with your Solana wallet.
-6. Choose **Connect Claude**.
-7. Return to Claude.
-8. Ask Claude to start on paper.
+6. Connect your MCP client from the bot root page.
+7. Return to your AI client.
+8. Ask it to start a strategy on paper.
 
 Keep your claim link private.
 
@@ -51,17 +52,18 @@ Upgrading an existing service? Remove `BB__API__HTTP__PUBLIC_HOST` from its envi
 Render dashboard. Render keeps variables after they are removed from the blueprint. See
 [Render's environment variable reference](https://render.com/docs/blueprint-spec#setting-environment-variables).
 
-## Reach it from Claude
+## Reach it from your MCP client
 
-Claude and the signing links need a public HTTPS address. Put the bot behind an HTTPS proxy
+MCP clients (Claude, ChatGPT, Codex, Cursor, Antigravity, Grok, etc.) and signing links need a
+public HTTPS address. Put the bot behind an HTTPS proxy
 such as Caddy and set `BB_PUBLIC_HOST` to its hostname. Have the proxy overwrite one header with
 the caller's address and name it in `BB_TRUSTED_CLIENT_IP_HEADER` (Caddy:
 `header_up X-Real-IP {remote_host}`, then `X-Real-IP`). Expose the bot only through the proxy.
 
 1. Open the connection page at your HTTPS address (`/`).
-2. Choose **Connect Claude**.
-3. Return to Claude.
-4. Ask Claude to start on paper.
+2. Connect your AI client using the instructions shown there.
+3. Return to your AI client.
+4. Ask it to start a strategy on paper.
 
 ## Variables
 
@@ -83,6 +85,6 @@ the bot refuses to start and names its replacement.
 
 ## Change settings
 
-Ask Claude to create an instance or change its settings. Open the signing link from Claude when
-your approval is required. The bot saves each settings version in its database.
+Ask your connected AI client to create an instance or change its settings. Open the signing link
+when your approval is required. The bot saves each settings version in its database.
 See [setting paths](API.md#everything-configurable-and-how-to-set-it).

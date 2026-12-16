@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-name=$1
+cd "$(dirname "$0")/.."
+name=${1:-}
 if ! [[ $name =~ ^[a-z0-9][a-z0-9_]{0,47}$ ]]; then
-    echo "Use 1 to 48 lowercase letters, digits, or underscores, starting with a letter or digit." >&2
+    echo "Usage: scripts/new-signal.sh <name> (1 to 48 lowercase letters, digits, or underscores, starting with a letter or digit)." >&2
     exit 1
 fi
 type=$(printf '%s\n' "$name" | awk -F_ '{
@@ -10,11 +11,11 @@ type=$(printf '%s\n' "$name" | awk -F_ '{
 }')
 case $type in Self|[0-9]*) type="S$type" ;; esac
 dir="signals/$name"
-mkdir "$dir"
-mkdir "$dir/src"
+[ -e "$dir" ] && { echo "$dir already exists" >&2; exit 1; }
+mkdir -p "$dir/src"
 for file in Cargo.toml src/lib.rs src/lib_tests.rs; do
     sed -e "s/__NAME__/$name/g" -e "s/__TYPE__/$type/g" "templates/signal/$file" > "$dir/$file"
 done
-cargo update --workspace --quiet
-rustfmt --edition 2024 "$dir/src/lib.rs" "$dir/src/lib_tests.rs"
+cargo update --workspace --offline --quiet 2>/dev/null || cargo update --workspace --quiet
+cargo fmt -p "bb-signal-$name" 2>/dev/null || true
 echo "Made $dir. Test it with just test"

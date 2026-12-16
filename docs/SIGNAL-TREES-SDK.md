@@ -1,9 +1,6 @@
-# Signal trees: the guest side (proposal)
+# Signal trees & `bb:strategy@0.7.0` handover
 
-**Status: proposal (2026-12-03); nothing built.** The bot runs a **signal tree**: a strategy that switches between
-other strategies when signals change (an index, an indicator, Claude reading the news), and hands the position to
-the next one. Claude writes the tree from the owner's words; the owner signs it once. This page is what changes for
-a plugin author: the strategy world gains a handover, and signal sources become plugins too.
+> **Implemented:** Signal sources (`bb:signal@0.1.0`, see [`signals/`](../signals/) and [`templates/signal/`](../templates/signal/)) and strategy handovers (`bb:strategy@0.7.0`: `View::handed_over()`, `Descriptor::takes_position`) are live in the SDK. Hosted bots can run custom signal sources and strategies that switch or hand over positions safely.
 
 Nothing here edits a released world. Each change is a new world version; a plugin built on an older one keeps
 loading (`AGENTS.md`).

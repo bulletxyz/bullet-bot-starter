@@ -18,9 +18,11 @@ just ci              # fmt, clippy -D warnings, tests, build
   bot builds its WASM host against them and its tests from `strategies/ladder/`, at a pinned commit:
   keep the crate names, and a change that breaks a guest or the host is a new world version, never
   an edit of a released one.
-- `support/`: small pure helpers the built-ins share (client ids, inventory tracker, IOC price cap, close price,
+- `support/`: small pure helpers shared across strategies (`indicators`, `execution`, client ids,
+  inventory tracker, `floor_to_step`, `round_to_tick`, `sqrt_decimal`, IOC price cap, close price,
   funding math).
-- `strategies/<name>/`: one crate each. `ladder` and `sma` are example plugins. `grid`, `rsi-momentum`,
+- `strategies/<name>/`: one crate each. `dip-buy-dca`, `wick-scalp`, `vol-breakout`, `ladder`, and
+  `sma` are example WASM plugins. `grid`, `rsi-momentum`,
   `simple-mm` (the market maker), `avellaneda-stoikov`, `funding-arb` and `simple-funding` are the bot's own
   built-ins: it imports them as git dependencies and runs them natively; they also build for `wasm32-wasip2`, but
   are not plugins yet. `parity/`: the recorded calls of the built-ins (grid, rsi-momentum) and their replay. Keep them green; a change that makes a
@@ -33,10 +35,10 @@ just ci              # fmt, clippy -D warnings, tests, build
   [SDK cheat sheet](docs/SDK.md),
   [running the bot with Docker](docs/DEPLOY.md), the bot's [HTTP API](docs/API.md) and
   [sign requests and venue keys](docs/AUTH.md) (the docs a bot serves link these three: never move
-  them). Setting a bot up is the guide Claude follows,
-  `DEPLOY-WITH-CLAUDE.md` (the README's button links its raw URL on `main`: never move it).
-- `skills/bullet-wasm-plugin/SKILL.md`: building and installing a plugin in Claude Code (the README's
-  button links its raw URL on `main`). Keep it in step with the build. The bot links this path:
+  them). Legacy Claude-on-Railway self-host instructions live in
+  `DEPLOY-WITH-CLAUDE.md` (the GitHub Pages `site/deploy/` prompt still links its raw URL on `main`: never move it).
+- `skills/bullet-wasm-plugin/SKILL.md`: building and installing a plugin in MCP / coding agents (linked
+  from `site/build/`). Keep it in step with the build. The bot links this path:
   never move it. `.github/workflows/ci.yml` also publishes a fork's plugins as a `plugins-<commit>`
   release on each push to its `main`; the guides don't send anyone there.
 

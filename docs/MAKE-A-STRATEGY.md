@@ -3,6 +3,11 @@
 A strategy is a small Rust crate: the bot shows it the market, it answers with orders. It never
 holds a key, reads a clock or touches the network. The bot checks every order against your limits.
 
+On a hosted Bullet bot, any MCP client can write `src/lib.rs`, compile remotely, smoke-test,
+backtest on up to 30,000 real candles, and stage a paper instance directly via `build_strategy`
+(no local Rust toolchain needed). The steps below cover local builds and offline testing with
+this repository.
+
 Agents: clone the repo first (`git clone https://github.com/<owner>/bullet-bot-starter`, the
 user's copy if they have one, else this one) and read the [SDK cheat sheet](SDK.md), the template and
 the examples from the checkout, not file by file over the web.
@@ -32,13 +37,15 @@ Edit `strategies/my-strategy/src/lib.rs`:
   fills.
 - What every event, view field and intent holds: the [SDK cheat sheet](SDK.md).
 - `stop` runs when the bot winds down: return `CancelAll`.
-- `report` supplies the strategy data Claude can show.
+- `report` supplies the strategy data shown in cards and status reports.
 - `Settings` and `describe()` define the plugin's settings and ranges. The owner changes them
   per instance at `plugins.<name>.<setting>`. The bot keeps its own limits and
   `exchanges.<venue>.markets` for exchanges you declare.
 
-More to copy from: [ladder](../strategies/ladder/) (retries, unknown outcomes, venue reads).
-[sma](../strategies/sma/) warms up on past candles: the bot gives a plugin up to 999 bars at start.
+More to copy from: [dip-buy-dca](../strategies/dip-buy-dca/), [wick-scalp](../strategies/wick-scalp/),
+and [vol-breakout](../strategies/vol-breakout/) (zero-taker-fee starter plugins using `bb-strategy-support` indicators and trailing stops),
+[ladder](../strategies/ladder/) (retries, unknown outcomes, venue reads), and
+[sma](../strategies/sma/) (warming up on up to 999 past candles).
 
 ## Test and build
 
@@ -50,7 +57,7 @@ just build my-strategy    # dist/my-strategy.wasm and dist/my-strategy.wasm.sha2
 The same source and toolchain give the same file in any folder, so the same hash. Bump `version`
 in its `Cargo.toml` for every change.
 
-Claude Code can do all of it and upload the plugin to your bot: the
+Coding agents (Claude Code, Codex, Cursor, Antigravity, OpenCode) can do all of it and upload the plugin to your bot via the
 [bullet-wasm-plugin guide](../skills/bullet-wasm-plugin/SKILL.md).
 
 ## Keep every version safe
@@ -59,12 +66,7 @@ A plugin you lose is a plugin you can't run, check or roll back to. Keep its sou
 `.wasm` with its sha256 wherever you keep your code. Bump `version` for each change, so the owner's
 approval names it.
 
-**A download page.** If the user wants one, attach the zip (every source file, each `.wasm`, its
-sha256) in the chat first: it is their backup if the page fails. Then publish an artifact page that
-embeds the zip as base64 data and declares the `downloads` capability (`capabilities: {downloads:
-true}`). The button saves with `(await claude.use("downloads")).save({filename, data: blob})` and is
-hidden when `use()` returns `null`. A `data:` link or `<a download>` does nothing in the artifact
-viewer.
+**Backup archive:** Attach or save the zip (source files, `.wasm`, `.sha256`) alongside your repository so you can always inspect or roll back a live version.
 
 ## Rules the bot enforces
 

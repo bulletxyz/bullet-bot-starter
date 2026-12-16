@@ -1,6 +1,5 @@
-/* The bot page's look (bullet-bots, crates/adapters/api/http/sign/bb.css: the glow, the lime mark, a
-   Martian Mono heading, one lime pill and a glass button), kept to what this page uses. Take a value
-   from bb.css rather than inventing one. Fonts: SIL Open Font License 1.1 (fonts/). */
+/* Dark obsidian theme with lime accents, Martian Mono headings, and Inter body text.
+   Fonts: SIL Open Font License 1.1 (fonts/). */
 @font-face { font-family: Inter; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/inter-400.woff2) format("woff2"); }
 @font-face { font-family: Inter; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/inter-500.woff2) format("woff2"); }
 @font-face { font-family: Inter; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/inter-600.woff2) format("woff2"); }

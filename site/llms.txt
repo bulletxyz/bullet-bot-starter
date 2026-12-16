@@ -1,42 +1,55 @@
-# Bullet Bot Starter
+# Bullet Bots Starter
 
-> Rust `wasm32-wasip2` strategy and signal kit for Bullet perpetuals trading bots, with zero exchange taker fees on Bullet, host-enforced position/notional/daily-loss limits, protocol trade-only delegate keys (no withdrawals), and a paper-first workflow.
+> Rust `wasm32-wasip2` strategy and signal kit (`bb:strategy@0.7.0`, `bb:signal@0.1.0`) for Bullet perpetuals trading bots, with zero trading fees on Bullet, host-enforced position/notional/daily-loss limits, protocol trade-only delegate keys (no withdrawals), and a paper-first workflow.
 
-## Quickstart for Coding Agents
+## Quickstart for AI & Coding Agents
+
+### Option 1: Hosted bots (`build_strategy`, no local Rust setup needed)
+
+1. Call `catalog({ view: "guide", name: "strategy-sdk" })` and `catalog({ view: "guide", name: "strategy-template" })` (or read MCP resources `bullet://docs/strategy-sdk`, `bullet://docs/strategy-template`, and `skill://bullet-build-strategy/SKILL.md`).
+2. Author pure Rust `src/lib.rs` against `bb_strategy_sdk` and `bb_strategy_support`.
+3. Call `build_strategy({ name, version, files, backtest, start_paper })` to compile remotely in a Firecracker sandbox, run smoke replay + candle backtest (up to 30,000 bars), and stage for 1-tap owner approval in paper mode.
+
+### Option 2: Local Rust checkout & manual upload
 
 1. Clone this repository (`git clone https://github.com/bulletxyz/bullet-bot-starter`) and read [SDK cheat sheet](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/SDK.md) from the checkout.
 2. Scaffold a strategy from the working template: `just new my-strategy` (creates `strategies/my-strategy/`).
 3. Test locally against the deterministic simulator (`SimHost`): `just test`.
 4. Build the WASM component and SHA-256 hash: `just build my-strategy` (outputs `dist/my-strategy.wasm` and `dist/my-strategy.wasm.sha256`).
-5. Upload via the bot's MCP tool (`install_plugin` or `install_plugin_from_url`); the owner approves the `.sha256` hash with their wallet, and every plugin starts in paper mode first.
+5. Get a one-time upload URL via MCP `plugin_upload_link`, `PUT` `dist/my-strategy.wasm`, call `install_plugin` with the returned `sha256` (or `install_plugin_from_url` for a hosted `.wasm`), then pass all five numeric limits under `limits` in `create_instance`. Every plugin starts in paper mode first.
 6. If a build or setup step fails twice unexpectedly, offer to send the exact error and failing step to the Bullet team via MCP `feedback` (only with the user's okay; never include keys or tokens).
 
 ## Docs
 
-- [Agent Skill (`SKILL.md`)](https://github.com/bulletxyz/bullet-bot-starter/blob/main/skills/bullet-wasm-plugin/SKILL.md): End-to-end instructions for Claude Code, Codex, and MCP coding agents building and uploading plugins.
-- [SDK Cheat Sheet](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/SDK.md): `StrategyAdapter` events (`Book`, `Fill`, `Tick`, `Outcome`), `View`, intents (`Place`, `Cancel`, `CancelAll`, `StandDown`), and `SimHost` testing.
+- [Agent Skill (`SKILL.md`)](https://github.com/bulletxyz/bullet-bot-starter/blob/main/skills/bullet-wasm-plugin/SKILL.md): End-to-end instructions for MCP coding agents building and uploading plugins.
+- [SDK Cheat Sheet](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/SDK.md): `bb:strategy@0.7.0` (`StrategyAdapter`, `Event` including `PublicTrade`, `View` including `handed_over`, multi-series warm-up, `save_state`/`load_state`, `Intent::On` with `Place`/`Cancel`/`Amend`/`CancelAll`/`Flatten` and `OrderType::{Limit, PostOnly, Market, Ioc, Fok}`, `SimHost` testing, and `bb_strategy_support`).
 - [Make a Strategy](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/MAKE-A-STRATEGY.md): Authoring rules, versioning, and build steps.
-- [Install Guide](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/INSTALL.md): Uploading WASM components and owner signature approval.
-- [Deploy Guide](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/DEPLOY.md): Running your bot via Docker, Render, or hosted MCP.
+- [Install Guide](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/INSTALL.md): Uploading WASM components, `limits` payload rules, and owner signature approval.
+- [Deploy Guide](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/DEPLOY.md): Running your bot via hosted Bullet Bots (`https://www.bullet.xyz/bots`), Docker, or Render.
 - [Auth & Safety](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/AUTH.md): Non-withdrawable delegate keys, safety profiles, and owner-signed changes.
-- [API & Data](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/API.md): Config sections, limits, and reporting schema.
-- [Signal Sources](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/MAKE-A-SIGNAL.md): Custom signal plugin guide (see also [Signal Trees SDK](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/SIGNAL-TREES-SDK.md)).
+- [API & Data](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/API.md): Config sections, limits, `catalog`/`describe` (including `signal`), and reporting schema.
+- [Signal Sources](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/MAKE-A-SIGNAL.md): Custom `bb:signal@0.1.0` plugin guide (see also [Signal Trees SDK](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/SIGNAL-TREES-SDK.md)).
 
-## Reference Strategies
+## Reference Strategies, Support & Signals
 
-- [`strategies/simple-mm`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/simple-mm): Two-sided market maker quoting bids and asks with inventory skew.
-- [`strategies/grid`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/grid): Neutral/directional grid resting orders across a volatility-sized price range.
 - [`strategies/dip-buy-dca`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/dip-buy-dca): Zero-taker-fee dip buyer and scheduled DCA with take-profit, stop-loss, and cooldown.
-- [`strategies/rsi-momentum`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/rsi-momentum): Directional RSI momentum strategy with candle warm-up and stop-loss exits.
 - [`strategies/wick-scalp`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/wick-scalp): Zero-taker-fee mean-reversion scalper fading sharp wicks below recent lows.
 - [`strategies/vol-breakout`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/vol-breakout): Zero-taker-fee breakout strategy with trailing stop-loss and ATR-style channel filter.
+- [`strategies/rsi-momentum`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/rsi-momentum): Directional RSI momentum strategy with candle warm-up and stop-loss exits.
+- [`strategies/grid`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/grid): Neutral/directional grid resting orders across a volatility-sized price range.
+- [`strategies/simple-mm`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/simple-mm): Two-sided market maker quoting bids and asks with inventory skew.
+- [`strategies/avellaneda-stoikov`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/avellaneda-stoikov): Inventory-aware reservation-price market maker.
+- [`strategies/simple-funding`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/simple-funding): Funding-rate carry strategy on Bullet.
+- [`strategies/funding-arb`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/funding-arb): Cross-venue funding-rate arbitrage strategy.
 - [`strategies/ladder`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/ladder): Minimal multi-level quoting example handling retries, unknown outcomes, and venue reads.
 - [`strategies/sma`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/strategies/sma): Minimal moving-average example warming up on up to 999 historical candles.
+- [`support/`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/support): `bb-strategy-support` pure indicators (`Sma`, `Ema`, `Rsi`, `Atr`, `Bollinger`, `Donchian`, `RollingZScore`, `CandleResampler`), rounding (`floor_to_step`, `round_to_tick`, `sqrt_decimal`), and execution helpers (`OrderSlot`, `QuotePair`, `TrailingStop`, `TwapSchedule`).
+- [`signals/`](https://github.com/bulletxyz/bullet-bot-starter/tree/main/signals): Reference `bb:signal@0.1.0` plugins (`fear-greed`, `news-tone`, `ai-score`).
 
 ## Host-Enforced Safety Rules
 
 - Strategies have no filesystem, network, clock, or randomness access; all market state, time (`now_ms`), and history arrive from the host `View`.
 - At most 64 intents per `on_event` call; resting orders must have positive prices; `CancelAll` cancels only this strategy's orders.
-- No `Shutdown` intent from plugins (faults the plugin cleanly and cancels its orders).
+- Never return `Shutdown`, `Reply`, `Persist`, `ClosePosition`, `SetLimits`, `StandDown`, or `Targets` from a WASM plugin (built-in-only; returning one traps/faults the plugin cleanly and cancels its orders).
 - Execution fuel and memory are strictly metered per call.
 - Every live instance runs behind the host `OrderGate`, position caps, daily loss stop, stale-book guards, and confirmed reduce-only flatten on wind-down.

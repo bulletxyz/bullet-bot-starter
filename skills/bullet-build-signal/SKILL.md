@@ -1,13 +1,13 @@
 ---
 name: bullet-build-signal
-description: Build a WASM signal source when the user asks for a signal the Bullet bot does not offer.
+description: Build a WASM signal source when the user asks for a signal a Bullet Bots strategy does not offer.
 ---
 
-# Build a Bullet bot signal
+# Build a Bullet Bots signal
 
 1. **Define the number.** Ask what the signal should measure. The strategy or signal tree decides how to use it.
 2. **Generate the crate.** Run `just new-signal <name>`. Edit `signals/<name>/`.
-3. **Declare the source's access.** Set exact HTTPS hosts, secret slot names and the interval in
+3. **Declare the source's access.** Set exact HTTPS hosts (`allowed_hosts`), secret slot names, and the interval in
    `DescribeSignal` and `export_signal!`. Use the same constants in both.
 4. **Implement one reading.** Return `Poll::Need` for HTTP or candles. Read the corresponding
    `Answer` values in request order. Return `Poll::Reading` with an event timestamp or `Poll::Nothing`.

@@ -1,24 +1,23 @@
-# Bullet Bot Starter
+# Bullet Bots Starter
 
-Run your own trading bot on [Bullet](https://bullet.xyz) perpetuals from Claude, and build custom
-WASM strategies for it.
+Run your own trading bots on [Bullet](https://www.bullet.xyz) perpetuals from Claude, ChatGPT,
+Codex, Cursor, Antigravity, Grok, or any MCP client — and build custom WASM strategies for them.
 
 ## 1. Get your bot
 
 ### Option A: Hosted by Bullet (recommended)
 
-[![Start with Claude][start-badge]][start]
+[![Get Started][start-badge]][start]
 
-[start-badge]: https://img.shields.io/badge/Start%20with-Claude-D97757?logo=claude&logoColor=white
-[start]: https://mcp.bullet.xyz/
+[start-badge]: https://img.shields.io/badge/Get%20Started-Bullet%20Bots-E5FF7E?style=for-the-badge&labelColor=0D0C0B
+[start]: https://www.bullet.xyz/bots
 
-1. **Click Start with Claude.**
-2. **Connect Bullet Bot.**
-3. **Return to Claude.**
-4. **Ask Claude to start on paper.**
+1. **Request access or open [bullet.xyz/bots](https://www.bullet.xyz/bots).**
+2. **Connect your AI client** (Claude, ChatGPT, Codex, Cursor, Antigravity, Grok, OpenCode, or any MCP client).
+3. **Connect your Solana wallet.**
+4. **Start a strategy on paper** with practice money first.
 
-Hosted bots are invite-only while in beta — [request access](https://app.bullet.xyz/trade?r=AGENTS)
-to whitelist your wallet.
+Questions or early-access help? Join the [Bullet Discord](https://discord.gg/MyqBWgPBtc).
 
 ### Option B: Self-host with Docker
 
@@ -30,36 +29,41 @@ docker run -d --name bb -p 3030:3030 -v bb-data:/data \
   ghcr.io/bulletxyz/bullet-bots:latest
 ```
 
-See [docs/DEPLOY.md](docs/DEPLOY.md) for HTTPS setup, connecting Claude, environment variables, and
-one-click [Render](https://render.com/deploy?repo=https://github.com/bulletxyz/bullet-bot-starter)
+See [docs/DEPLOY.md](docs/DEPLOY.md) for HTTPS setup, connecting any MCP client, environment
+variables, and one-click [Render](https://render.com/deploy?repo=https://github.com/bulletxyz/bullet-bot-starter)
 deployment.
 
 ## 2. Trade
 
-Start a strategy on paper to use Bullet's live prices with zero orders sent. Ask Claude:
+Start a strategy on paper to use Bullet's live prices with zero real orders sent. Ask your assistant:
 
+- *"Start a SOL dip-buy strategy on paper with $100."*
 - *"How's my bot doing?"*
 - *"Stop if it loses $10 today."*
-- *"Go live with $100."* Open the **Go live** link Claude sends for your instance. Review the
-  terms and sign with your wallet.
+- *"Go live with $100."* Open the **Go live** link your assistant sends for that instance. Review
+  the terms and sign with your wallet.
 
-Built-in strategies: **market maker** (start here), **grid**, **dip-buy & DCA**, and **RSI momentum**.
+Built-in strategies: **dip-buy & DCA** (start here), **RSI momentum**, **grid**, **market maker** (`simple-mm`), **avellaneda-stoikov**, **simple-funding**, and **funding-arb**.
 
 ## 3. Build your own strategy
 
-[![Build a strategy with Claude Code][build-badge]][build]
+### In chat with `build_strategy` (hosted bots, no setup needed)
 
-[build-badge]: https://img.shields.io/badge/Build%20a%20strategy-Claude%20Code-D97757?logo=claude&logoColor=white
-[build]: https://bulletxyz.github.io/bullet-bot-starter/build/
+Describe the strategy you want in any connected MCP client. Your assistant writes Rust (`src/lib.rs`)
+against `bb-strategy-sdk`, compiles and smoke-tests it to `wasm32-wasip2` remotely via
+`build_strategy`, runs a backtest on real candles, and sends you a wallet approval card. Review the
+fingerprint and sign — it starts on paper.
 
-1. **Connect your bot to Claude** (step 1).
-2. **Click Build a strategy** to open Claude Code and describe what you want to trade.
-3. **Approve the plugin** with your wallet. It starts on paper.
+### Locally in Rust (advanced / offline)
 
-Prefer building by hand? See [Make a strategy](docs/MAKE-A-STRATEGY.md) and
-[Install it](docs/INSTALL.md), or paste
-[SKILL.md](skills/bullet-wasm-plugin/SKILL.md) into Claude Code.
-Using an AI coding agent? Point it at [`llms.txt`](https://bulletxyz.github.io/bullet-bot-starter/llms.txt).
+Want to develop locally or publish a `.wasm` release?
+
+1. **Clone this repository** and install the pinned toolchain (`rustup toolchain install` + [just](https://github.com/casey/just)).
+2. **Scaffold and test:** `just new my-strategy && just test && just build my-strategy`.
+3. **Upload and approve:** Ask your connected assistant for an upload link (`plugin_upload_link`), upload `dist/my-strategy.wasm`, or build via [Make a strategy](docs/MAKE-A-STRATEGY.md) and [Install it](docs/INSTALL.md).
+
+Using an AI coding agent? Point it at [`llms.txt`](https://bulletxyz.github.io/bullet-bot-starter/llms.txt)
+or [SKILL.md](skills/bullet-wasm-plugin/SKILL.md).
 
 ## How your money stays safe
 
@@ -75,12 +79,19 @@ Using an AI coding agent? Point it at [`llms.txt`](https://bulletxyz.github.io/b
 
 | Path | What |
 |---|---|
-| [strategies/](strategies/) | Built-in strategies and WASM plugin examples ([dip-buy-dca](strategies/dip-buy-dca/), [wick-scalp](strategies/wick-scalp/), [vol-breakout](strategies/vol-breakout/), [ladder](strategies/ladder/), [sma](strategies/sma/)) |
+| [strategies/](strategies/) | Built-in strategies and WASM plugin examples ([dip-buy-dca](strategies/dip-buy-dca/), [wick-scalp](strategies/wick-scalp/), [vol-breakout](strategies/vol-breakout/), [rsi-momentum](strategies/rsi-momentum/), [grid](strategies/grid/), [simple-mm](strategies/simple-mm/), [ladder](strategies/ladder/), [sma](strategies/sma/)) |
 | [signals/](signals/) | Fear & Greed, news tone, and AI score signal sources |
 | [templates/strategy/](templates/strategy/) | Starter template for a new WASM strategy |
 | [templates/signal/](templates/signal/) | [Build a signal source](docs/MAKE-A-SIGNAL.md) |
-| [sdk/](sdk/) | Strategy and signal SDK ([cheat sheet](docs/SDK.md)) |
-| [skills/bullet-wasm-plugin/](skills/bullet-wasm-plugin/SKILL.md) | Guide Claude Code follows to build and install plugins |
+| [sdk/](sdk/) | Strategy and signal SDK (`bb:strategy@0.7.0`, `bb:signal@0.1.0`; [cheat sheet](docs/SDK.md)) |
+| [support/](support/) | Pure indicators, rounding math, and execution state machines (`bb-strategy-support`) |
+| [skills/bullet-wasm-plugin/](skills/bullet-wasm-plugin/SKILL.md) | End-to-end guide coding agents follow to build and install plugins |
+
+## Community & Support
+
+- **Landing & Access:** [bullet.xyz/bots](https://www.bullet.xyz/bots)
+- **Discord:** [discord.gg/MyqBWgPBtc](https://discord.gg/MyqBWgPBtc)
+- **Docs & Agent Index:** [`llms.txt`](https://bulletxyz.github.io/bullet-bot-starter/llms.txt)
 
 ## Risk
 

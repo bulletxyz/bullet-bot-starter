@@ -1,4 +1,6 @@
-# Deploy with Claude
+# Deploy with Claude (Legacy Railway Self-Host)
+
+> **Looking for hosted Bullet Bots?** Sign up at [bullet.xyz/bots](https://www.bullet.xyz/bots) — works with Claude, ChatGPT, Codex, Cursor, Antigravity, Grok, and any MCP client with zero server setup. Use this guide only if you specifically want Claude to self-host a container on Railway.
 
 Claude: follow this script section by section. Deploy the user's bot on Railway in Singapore.
 The owner claims it with their wallet, connects Claude, then manages it in Claude. Normally you send

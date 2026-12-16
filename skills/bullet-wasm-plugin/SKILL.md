@@ -1,17 +1,15 @@
 ---
 name: bullet-wasm-plugin
-description: Build and install a Bullet bot strategy plugin (a WASM file) in Claude Code. Claude writes it from the bullet-bot-starter template, tests and builds it, and uploads it to the bot, where the owner approves it. Use when the user wants a strategy the bot doesn't have, or to build, update or install a plugin.
+description: Build and install a Bullet Bots strategy plugin (a WASM file). Write it via hosted `build_strategy` or from the bullet-bot-starter template, test and build it, and deploy to the bot for owner signature approval. Use when the user wants a custom strategy or to build, update, or install a plugin.
 ---
 
 # Build and install a Bullet strategy plugin
 
-A plugin is a small Rust crate built to `wasm32-wasip2`. You build it here in Claude Code (on the
-web, in the desktop app's Code tab or in a terminal), upload it to the bot, and the owner approves
-its fingerprint (its sha256). Nothing runs until they do, and it starts on paper.
+A plugin is a small Rust crate built to `wasm32-wasip2`. On a hosted Bullet bot, you can compile, smoke-test, backtest, and stage `src/lib.rs` directly via `build_strategy` (read `strategy-sdk` and `strategy-template` via `catalog({ view: "guide", name: "..." })` first if your client cannot read MCP resources). When building locally in a coding agent (Claude Code, Codex, Cursor, Antigravity, OpenCode, or a terminal), compile the `.wasm` from this repository, upload it to the bot, and have the owner approve its `.sha256` hash. Nothing runs until they sign, and it starts on paper.
 
 Never ask for, accept or print a private key, seed phrase or token. Never take a plugin live: going
 live is the owner's signed change. Use these steps with a bot release that offers the dedicated
-**Go live** link in Claude.
+**Go live** link.
 
 **When you give the user steps:** numbered, one action per step, the action first; the fewest words;
 caveats after, one line, or not at all; never open with what can't be done. Put the exact task link
@@ -44,13 +42,11 @@ just new my-strategy      # strategies/my-strategy/ from templates/strategy
 The folder name is the plugin's name: `Describe::NAME` must be the same. Bump `version` in its
 `Cargo.toml` for every change. No I/O, clock, randomness or `tracing`: time is `View::now_ms`. Never
 return `Reply`, `Persist`, `ClosePosition`, `SetLimits`, `StandDown` or `Targets`: they are the bot's built-ins' only,
-and a plugin that returns one faults (`CancelOwn` crosses as `CancelAll`, `Notify` is dropped). More to copy from:
-`strategies/ladder/` (retries, unknown outcomes, venue reads) and `sma` (past candles; up to 999 bars at
+and a plugin that returns one faults (`CancelOwn` crosses as `CancelAll`, `Notify` is dropped). More to copy from: `strategies/dip-buy-dca/`, `strategies/wick-scalp/`, `strategies/vol-breakout/` (zero-taker-fee starter plugins),
+`strategies/ladder/` (retries, unknown outcomes, venue reads), and `strategies/sma/` (past candles; up to 999 bars at
 start).
 
-Need `bb-strategy-support` (`capped_ioc_price`, `close_reference`, `ClientIdIssuer::own`) or another
-crate? Add it to the strategy's `Cargo.toml`, then run `cargo update --workspace --offline` before
-any `--locked` command (`just test` and `just lint` use `--locked`, and fail until the lock has it).
+Prefer `bb-strategy-support` (`indicators::{Sma, Ema, Rsi, Atr, Bollinger, Donchian, RollingZScore, CandleResampler}`, `execution::{OrderSlot, QuotePair, TrailingStop, TwapSchedule}`, `floor_to_step`, `round_to_tick`, `capped_ioc_price`, `ClientIdIssuer::own`) over hand-rolling math or order state. Need it or another crate? Add it to the strategy's `Cargo.toml`, then run `cargo update --workspace --offline` before any `--locked` command (`just test` and `just lint` use `--locked`, and fail until the lock has it).
 
 ## 3. Test and lint
 
@@ -84,21 +80,19 @@ The build refuses a file whose name or version label is not the folder's name an
 
 ## 5. Upload it to the bot
 
-**No bot tools in this session?** Ask the user to connect from the bot's connection page (`/`)
-or request the upload in the Claude chat that already has the bot connected:
+**No bot tools in this session?** Ask the user to connect from their hosted bot or `/`,
+or request the upload in the chat session that already has the bot connected:
 
-1. Ask Claude for a plugin upload link with the file's name, version, size and sha256.
-2. Give the link to the Claude Code session that has the file and can reach the upload host.
-3. Ask Claude Code to upload the file.
-4. Ask the connected Claude chat to install the uploaded hash.
+1. Ask your connected AI chat for a plugin upload link with the file's name, version, size and sha256.
+2. Give the link to the coding session or terminal that has the file and can reach the upload host.
+3. Upload the file with `curl`.
+4. Ask your connected AI chat to install the uploaded hash.
 5. Sign the approval with your wallet.
 
-Verify the returned hash in Claude Code before the install request. Use a local session
-when a cloud session cannot reach the upload host.
+Verify the returned hash before the install request. Use a local session
+when a cloud sandbox cannot reach the upload host.
 
-First check this session can reach the bot. A session on the user's own computer (the desktop app's
-Code tab on "Local", or a terminal) needs nothing. A cloud session (claude.ai/code, the mobile app's
-Code tab, or the desktop app with a Cloud environment) only reaches the sites its environment's Network access allows:
+First check this session can reach the bot. A local session needs nothing. A cloud sandbox (for example `claude.ai/code` on the web) only reaches domains its environment's Network access allows:
 
 **Find the upload host.** Call `plugin_upload_link` with `{name, version, size, sha256}` (`size` is
 the file's byte count, `wc -c < dist/my-strategy.wasm`). Use the host of its returned `url` for the
@@ -162,16 +156,20 @@ sub-account (`create_instance`, paper, the live one untouched):
 
 ```json
 {"id": "<name>-paper", "strategy": "plugin:<name>@<sha256>", "symbols": ["ETH-USD"],
- "params": {"max_position": "0.5", "daily_loss_usd": "20"},
+ "limits": {"max_position": 0.5, "daily_loss_usd": 20, "max_notional_usd": 500,
+            "stale_secs": 60, "max_orders_per_min": 60},
  "plugins": {"<name>": {"<setting>": 1}}}
 ```
 
 - `symbols` is the market. Choose one no other instance trades, or the owner signs
   `account.same_symbol` = `allow` (`propose_change`).
-- `params` are the instance's own limits (`max_position`, `daily_loss_usd`, `stale_secs`,
-  `max_notional_usd`, `max_orders_per_min`, `dry_run`). The plugin's own settings, whatever they are
-  called, go under `plugins.<name>` (typed, as above); a plugin's `max_position` there is its own.
-- Needs the owner's signature (send them the card; the `sign.link` only where no card shows) or
+- `limits` are the instance's own. A plugin instance needs all five: `max_position`, `daily_loss_usd`,
+  `max_notional_usd`, `stale_secs`, `max_orders_per_min`. Give `max_position` once: under
+  `plugins.<name>` if the plugin declares it, else in `limits`. Never put limits or plugin settings in
+  `params`.
+- The plugin's own settings, whatever they are called, go under `plugins.<name>` (typed, as above).
+- Needs the owner's signature (send them the card; the `sign.link` only where no card shows; one
+  request at a time: wait for `sign_status` `{wait: true}` before opening the next) or
   their `agent_manages_instances` unlock, and a free sub-account of their pool (omit `sub_account`
   for the first free one).
 
@@ -186,7 +184,4 @@ its settings carry over.
 Ask the user where they want to keep the source and each `.wasm` with its sha256: a plugin they
 lose can't be checked or rolled back to.
 
-A download page is optional: attach the zip in the chat first, then publish an artifact with the
-`downloads` capability (`capabilities: {downloads: true}`) that embeds it and saves with
-`(await claude.use("downloads")).save({filename, data: blob})`, hiding the button when `use()` returns
-`null`. Never a `data:` link: the viewer blocks it. Details: `docs/MAKE-A-STRATEGY.md`.
+A download page is optional in clients that support file downloads (attach the zip in chat as a backup as well). Details: `docs/MAKE-A-STRATEGY.md`.

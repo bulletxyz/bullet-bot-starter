@@ -6,12 +6,12 @@ the wallet session the signing page (`/sign`) opens, which the browser holds as 
 `HttpOnly`, `SameSite=Strict` cookie. A bot on `localhost` uses the cookie `bb_owner`
 over plain http (Safari refuses `Secure` cookies there); a bot on a public host uses
 `__Host-bb_owner` with `Secure` and ignores a plain one (a sibling subdomain can set
-those). An OAuth access token (what Claude gets for `/mcp`) is **not** an owner session
+those). An OAuth access token (what an MCP client gets for `/mcp`) is **not** an owner session
 and is refused here. A device token is let in but is authorized as the agent: its changes
 are recorded `by: agent`, and releasing the kill switch, phone alerts (`/api/v1/alerts`) and
 `/ui/api/connections/revoke-all` answer it `403` `{"kind": "needs_owner", "link"}`.
-The owner opens the link for that action and uses their wallet. If there is no link, ask Claude
-for the owner approval or connection step.
+The owner opens the link for that action and uses their wallet. If there is no link, ask your
+connected AI client for the owner approval or connection step.
 
 | Endpoint | Returns |
 |---|---|
@@ -55,7 +55,9 @@ expires_at, origin}` (the message to sign, `{wallet}` for the address); `POST
 
 `/api/v1/catalog` lists every setting of every installed strategy and exchange, so a client needs no
 knowledge of any of them; the same read model backs the MCP tools (`catalog`, `describe`,
-`strategies`). The bot stores settings changes as versions in its database. A key or address
+`strategies`). Over MCP, `catalog` and `describe` also take kind `signal`: each signal source's
+settings, their format and defaults, and the keys it needs. The bot stores settings changes as
+versions in its database. A key or address
 (an *input*) shows as `{name, env, set}` and never with a value. Page through large catalogs with `page`;
 `total` counts matching settings.
 
