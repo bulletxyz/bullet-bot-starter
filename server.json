@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.bulletxyz/bullet-bot",
+  "title": "Bullet Bot",
+  "description": "Automated perpetual futures trading on Bullet DEX with paper trading, strategies, and OAuth 2.1.",
+  "version": "1.0.0",
+  "websiteUrl": "https://www.bullet.xyz/bots",
+  "repository": {
+    "url": "https://github.com/bulletxyz/bullet-bot-starter",
+    "source": "github",
+    "id": "1456878784"
+  },
+  "icons": [
+    {
+      "src": "https://mcp.bullet.xyz/icon-192.png",
+      "mimeType": "image/png",
+      "sizes": ["192x192"]
+    },
+    {
+      "src": "https://mcp.bullet.xyz/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.bullet.xyz"
+    }
+  ]
+}
