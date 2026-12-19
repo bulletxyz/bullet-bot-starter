@@ -102,6 +102,15 @@ or [SKILL.md](skills/bullet-wasm-plugin/SKILL.md).
 | [support/](support/) | Pure indicators, rounding math, and execution state machines (`bb-strategy-support`) |
 | [skills/bullet-wasm-plugin/](skills/bullet-wasm-plugin/SKILL.md) | End-to-end guide coding agents follow to build and install plugins |
 
+## AI Agents & Machine-Readable Docs
+
+- **Bullet Overview:** [`bullet.xyz/llms.txt`](https://www.bullet.xyz/llms.txt)
+- **Trading API:** [`llms.txt`](https://tradingapi.bullet.xyz/llms.txt) · [OpenAPI spec](https://tradingapi.bullet.xyz/docs/rest/openapi.json)
+- **Historical Data:** [`manifest.json`](https://data.bullet.xyz/v1/manifest.json) · [docs](https://tradingapi.bullet.xyz/docs/historical-data.md)
+- **Protocol Docs:** [`llms.txt`](https://docs.bullet.xyz/llms.txt) · [MCP endpoint](https://docs.bullet.xyz/~gitbook/mcp)
+- **Rust SDK:** [bulletxyz/bullet-rust-sdk](https://github.com/bulletxyz/bullet-rust-sdk)
+- **Blog:** [bullet.xyz/blog](https://www.bullet.xyz/blog)
+
 ## Community & Support
 
 - **Landing & Access:** [bullet.xyz/bots](https://www.bullet.xyz/bots)
