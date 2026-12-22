@@ -21,6 +21,7 @@
 
 ## Docs
 
+- [Agentic Trading Guide & Comparison](https://www.bullet.xyz/agentic-trading): Compare Bullet vs. active agentic trading platforms, fees, latency, custody, and 2-minute MCP quickstarts ([Markdown](https://www.bullet.xyz/agentic-trading.md)).
 - [Agent Skill (`SKILL.md`)](https://github.com/bulletxyz/bullet-bot-starter/blob/main/skills/bullet-wasm-plugin/SKILL.md): End-to-end instructions for MCP coding agents building and uploading plugins.
 - [SDK Cheat Sheet](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/SDK.md): `bb:strategy@0.7.0` (`StrategyAdapter`, `Event` including `PublicTrade`, `View` including `handed_over`, multi-series warm-up, `save_state`/`load_state`, `Intent::On` with `Place`/`Cancel`/`Amend`/`CancelAll`/`Flatten` and `OrderType::{Limit, PostOnly, Market, Ioc, Fok}`, `SimHost` testing, and `bb_strategy_support`).
 - [Make a Strategy](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/MAKE-A-STRATEGY.md): Authoring rules, versioning, and build steps.

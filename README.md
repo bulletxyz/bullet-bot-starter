@@ -1,7 +1,8 @@
 # Bullet Bots Starter
 
-Run your own trading bots on [Bullet](https://www.bullet.xyz) perpetuals from Claude, ChatGPT,
-Codex, Cursor, Antigravity, Grok, or any MCP client — and build custom WASM strategies for them.
+Agentic trading on [Bullet](https://www.bullet.xyz) perpetuals: run your own bots from Claude,
+ChatGPT, Codex, Cursor, Antigravity, Grok, or any MCP client — and build custom WASM strategies for
+them.
 
 ## 1. Get your bot
 
@@ -104,6 +105,8 @@ or [SKILL.md](skills/bullet-wasm-plugin/SKILL.md).
 
 ## AI Agents & Machine-Readable Docs
 
+- **Agentic Trading Guide & Comparison:** [`bullet.xyz/agentic-trading`](https://www.bullet.xyz/agentic-trading) · [`.md`](https://www.bullet.xyz/agentic-trading.md)
+- **Official MCP Registry:** [`io.github.bulletxyz/bullet-bot`](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.bulletxyz/) · [Glama connector](https://glama.ai/mcp/connectors/io.github.bulletxyz/bullet-bot)
 - **Bullet Overview:** [`bullet.xyz/llms.txt`](https://www.bullet.xyz/llms.txt)
 - **Trading API:** [`llms.txt`](https://tradingapi.bullet.xyz/llms.txt) · [OpenAPI spec](https://tradingapi.bullet.xyz/docs/rest/openapi.json)
 - **Historical Data:** [`manifest.json`](https://data.bullet.xyz/v1/manifest.json) · [docs](https://tradingapi.bullet.xyz/docs/historical-data.md)
