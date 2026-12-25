@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Breaking** (crate 0.8.0; the WIT world stays `bb:strategy@0.7.0`, so built plugins still load):
+  `PersistedStops` has a new field `day_read_ms`, when the read of `day_equity` returned. A saved file without it
+  loads as before, and it is written only when set.
 - Bump WIT world to `bb:strategy@0.7.0`:
   - `Descriptor::{multi_symbol, public_trades, takes_position}` capability flags (+ `Descriptor::default()` and builders).
   - `OrderType::{Ioc, Fok}`.
