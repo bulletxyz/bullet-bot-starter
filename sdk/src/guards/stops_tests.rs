@@ -1,6 +1,6 @@
 use rust_decimal::Decimal;
 
-use super::{DayOpen, DayPnl, DayStart, PersistedStops, utc_day};
+use super::{DayMoved, DayOpen, DayPnl, DayStart, PersistedStops, utc_day};
 
 const NOON: u64 = 1_761_566_400_000;
 const DAY_MS: u64 = 86_400_000;
@@ -118,4 +118,23 @@ fn golden_the_day_start_in_the_saved_stops() {
         serde_json::to_string(&PersistedStops::default()).unwrap_or_default(),
         r#"{"daily_loss_day":null,"paused":false,"day_pnl_day":null,"day_pnl_carry":null}"#
     );
+}
+
+/// `day_moved` is written only when set, and a file without it loads with none.
+#[test]
+fn golden_the_day_moved_in_the_saved_stops() {
+    let stops = PersistedStops {
+        day_pnl_day: Some(utc_day(NOON)),
+        day_equity: Some(d("940")),
+        day_moved: Some(DayMoved { usd: d("-60.5"), since_ms: MORNING }),
+        ..PersistedStops::default()
+    };
+    let json = r#"{"daily_loss_day":null,"paused":false,"day_pnl_day":"2025-10-27","day_pnl_carry":null,"day_equity":"940","day_moved":{"usd":"-60.5","since_ms":1761544800000}}"#;
+    assert_eq!(serde_json::to_string(&stops).unwrap_or_default(), json);
+    assert_eq!(reloaded(&stops), stops);
+
+    let old = r#"{"daily_loss_day":null,"paused":false,"day_pnl_day":"2025-10-27","day_pnl_carry":null,"day_equity":"940"}"#;
+    let loaded: PersistedStops = serde_json::from_str(old).unwrap_or_default();
+    assert_eq!((loaded.day_equity, loaded.day_moved), (Some(d("940")), None));
+    assert_eq!(serde_json::to_string(&loaded).unwrap_or_default(), old, "none is not written");
 }
