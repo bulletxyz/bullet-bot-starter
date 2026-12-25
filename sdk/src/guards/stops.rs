@@ -147,6 +147,11 @@ pub struct PersistedStops {
     /// Written only when set (the file's format is unchanged).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub day_equity_accounts: Vec<String>,
+    /// When the read of `day_equity` returned (Unix ms), if the host notes it: a restart the same day
+    /// can tell what happened to the account after it. Written only when set (the file's format is
+    /// unchanged).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub day_read_ms: Option<u64>,
     /// The market, the position and the mid at the last P&L update of `day_pnl_day` (the market
     /// maker's guards): a restart the same day on that market, holding that position, counts what
     /// it made between that mid and its first one. Written only when set (the file's format is
