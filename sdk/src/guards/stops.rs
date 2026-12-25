@@ -147,11 +147,11 @@ pub struct PersistedStops {
     /// Written only when set (the file's format is unchanged).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub day_equity_accounts: Vec<String>,
-    /// What had moved into the accounts of `day_equity` that day, less what moved out, as counted
-    /// at that read: a restart the same day takes what moved after it out of the gap since. Written
-    /// only when set (the file's format is unchanged).
+    /// When the read of `day_equity` returned (Unix ms), if the host notes it: a restart the same day
+    /// can tell what happened to the account after it. Written only when set (the file's format is
+    /// unchanged).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub day_moved: Option<DayMoved>,
+    pub day_read_ms: Option<u64>,
     /// The market, the position and the mid at the last P&L update of `day_pnl_day` (the market
     /// maker's guards): a restart the same day on that market, holding that position, counts what
     /// it made between that mid and its first one. Written only when set (the file's format is
@@ -206,16 +206,6 @@ pub struct DayMark {
     pub symbol: String,
     pub position: Decimal,
     pub mid: Decimal,
-}
-
-/// The net transfers of a day so far ([`PersistedStops::day_moved`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DayMoved {
-    /// Moved in (above zero) or out.
-    pub usd: Decimal,
-    /// The transfers made from this time on (Unix ms): the day's P&L is counted from a read then,
-    /// whose value already holds the earlier ones.
-    pub since_ms: u64,
 }
 
 /// The account's value at the first read of a UTC day ([`PersistedStops::day_start`]).
