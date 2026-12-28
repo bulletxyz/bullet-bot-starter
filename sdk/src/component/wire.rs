@@ -8,7 +8,7 @@ use crate::decimal::{self, BadDecimal, WireDecimal};
 use crate::host::exchanges::ExchangeView;
 use crate::host::signals::SignalValue;
 use crate::strategy::adapter::{
-    Event, FieldValue, Handover, Intent, MarketFacts, ReportField, View,
+    Event, FieldValue, Handover, Intent, LimitsInForce, MarketFacts, ReportField, View,
 };
 use crate::types::{
     AmendOrder, CancelOrder, NewOrder, Order, OrderBook, OrderResult, OrderStatus, OrderType,
@@ -173,14 +173,14 @@ pub(crate) fn result(value: w::OrderResult) -> OrderResult {
     }
 }
 
-/// An intent the `bb:strategy@0.7.0` world has no case for: a guest that returns one is faulted by
+/// An intent the `bb:strategy@0.8.0` world has no case for: a guest that returns one is faulted by
 /// the host (it traps), never silently dropped: what it asked for would not happen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Uncarried(pub(crate) &'static str);
 
 impl std::fmt::Display for Uncarried {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "the bb:strategy@0.7.0 world cannot carry Intent::{}", self.0)
+        write!(f, "the bb:strategy@0.8.0 world cannot carry Intent::{}", self.0)
     }
 }
 
@@ -294,12 +294,23 @@ fn handover(value: &w::Handover) -> Result<Handover, BadDecimal> {
     })
 }
 
+fn limits_in_force(value: &w::LimitsInForce) -> Result<LimitsInForce, BadDecimal> {
+    Ok(LimitsInForce {
+        max_position: undec(value.max_position)?,
+        daily_loss_usd: undec(value.daily_loss_usd)?,
+        stale_secs: value.stale_secs,
+        max_notional_usd: undec_opt(value.max_notional_usd)?,
+    })
+}
+
 /// A view decoded from the wire, owning what [`View`] borrows.
 #[derive(Debug, Clone)]
 pub(crate) struct OwnedView {
     now_ms: u64,
     exchanges: Vec<ExchangeView>,
     signals: Vec<SignalValue>,
+    limits: Option<LimitsInForce>,
+    daily_loss_remaining_usd: Option<Decimal>,
     handed_over: Option<Handover>,
 }
 
@@ -313,6 +324,8 @@ impl OwnedView {
                 .map(calls::exchange_view)
                 .collect::<Result<_, _>>()?,
             signals: value.signals.iter().map(signal_value).collect::<Result<_, _>>()?,
+            limits: value.limits.as_ref().map(limits_in_force).transpose()?,
+            daily_loss_remaining_usd: undec_opt(value.daily_loss_remaining_usd)?,
             handed_over: value.handed_over.as_ref().map(handover).transpose()?,
         })
     }
@@ -322,7 +335,8 @@ impl OwnedView {
             now_ms: self.now_ms,
             exchanges: &self.exchanges,
             signals: &self.signals,
-            limits: None,
+            limits: self.limits.clone(),
+            daily_loss_remaining_usd: self.daily_loss_remaining_usd,
             stop: None,
             handed_over: self.handed_over.clone(),
         }

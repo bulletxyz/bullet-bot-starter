@@ -71,6 +71,7 @@ pub struct Market {
     /// The signals' latest values ([`View::signals`]); none by default.
     pub signals: Vec<crate::SignalValue>,
     pub limits: Option<crate::LimitsInForce>,
+    pub daily_loss_remaining_usd: Option<Decimal>,
     pub stop: Option<crate::stops::StopReason>,
     pub handed_over: Option<Handover>,
 }
@@ -118,6 +119,20 @@ impl Market {
         }
     }
 
+    /// Attach host limits for tests inspecting [`View::limits`].
+    #[must_use]
+    pub fn with_limits(mut self, limits: crate::LimitsInForce) -> Self {
+        self.limits = Some(limits);
+        self
+    }
+
+    /// Attach remaining daily-loss headroom for tests inspecting [`View::daily_loss_remaining_usd`].
+    #[must_use]
+    pub fn with_daily_loss_remaining_usd(mut self, remaining: Decimal) -> Self {
+        self.daily_loss_remaining_usd = Some(remaining);
+        self
+    }
+
     /// Attach a handed-over position for signal-tree branch-switch tests.
     #[must_use]
     pub fn with_handover(
@@ -136,6 +151,7 @@ impl Market {
             exchanges,
             signals: &self.signals,
             limits: self.limits.clone(),
+            daily_loss_remaining_usd: self.daily_loss_remaining_usd,
             stop: self.stop.as_ref(),
             handed_over: self.handed_over.clone(),
         }

@@ -1,4 +1,4 @@
-# SDK cheat sheet (`bb:strategy@0.7.0`, `bb:signal@0.1.0`)
+# SDK cheat sheet (`bb:strategy@0.8.0`, `bb:signal@0.1.0`)
 
 Everything a strategy touches, on one page. The source is `sdk/src/` (`strategy/adapter.rs`, `types.rs`,
 `host/calls.rs`, `host/exchanges.rs`, `host/signals.rs`, `history/`, `strategy/describe.rs`, `testing.rs`); the template
@@ -29,7 +29,8 @@ the checkout, not file by file over the web. (On a hosted bot without a checkout
 | `exchanges` | One `ExchangeView` per venue the strategy declared, Bullet always among them. `view.exchange(venue)`, `view.market(venue, symbol)`; `view.sole_market(venue)` is the one market declared there (a strategy with no symbol setting trades Bullet's). |
 | `signals` | The latest value of each signal you declared (below), in declaration order; `view.signal(name)` finds one. |
 | `handed_over` | `Option<Handover>` (`{ from, position, avg_entry }`): present at `start` when `Descriptor.takes_position` is `true` and an earlier strategy handed off a live position; `None` otherwise. |
-| `limits`, `stop` | The bot's built-ins only (`None` for a plugin): the hard limits the bot holds the orders to (live), and its own stop, typed (what `path_stop` says in words). |
+| `limits`, `daily_loss_remaining_usd` | Host-enforced `LimitsInForce` (`max_position`, `daily_loss_usd`, `stale_secs`, `max_notional_usd`) and remaining daily loss headroom in USD before the daily-loss stop trips (live plugins and built-ins; `None` on paper when no live limits are in force or headroom is unavailable). |
+| `stop` | The bot's built-ins only (`None` for a plugin): its own stop, typed (what `path_stop` says in words). |
 
 An `ExchangeView` (`BULLET` is `"bullet"`):
 

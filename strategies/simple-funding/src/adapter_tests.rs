@@ -19,7 +19,15 @@ fn shown(bullet: bool) -> Vec<ExchangeView> {
 }
 
 fn view(exchanges: &[ExchangeView]) -> View<'_> {
-    View { now_ms: 1_000, exchanges, signals: &[], limits: None, stop: None, handed_over: None }
+    View {
+        now_ms: 1_000,
+        exchanges,
+        signals: &[],
+        limits: None,
+        daily_loss_remaining_usd: None,
+        stop: None,
+        handed_over: None,
+    }
 }
 
 /// Every request in `out` answered with no positions, until the flows ask nothing more.

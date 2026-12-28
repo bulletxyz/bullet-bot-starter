@@ -9,8 +9,8 @@ use crate::host::calls::{Answer, CallError, ReadQuery, VenueCall};
 use crate::host::exchanges::{BULLET, ExchangeView, MarketView};
 use crate::host::signals::{SignalNeed, SignalValue};
 use crate::strategy::adapter::{
-    Event, ExchangeIntent, FieldValue, Handover, Intent, MarketEvent, MarketFacts, PaperInputs,
-    ReportField, View,
+    Event, ExchangeIntent, FieldValue, Handover, Intent, LimitsInForce, MarketEvent, MarketFacts,
+    PaperInputs, ReportField, View,
 };
 use crate::types::{
     AccountEquity, AmendOrder, CancelOrder, CancelResult, FundingSample, NewOrder, Order,
@@ -241,6 +241,7 @@ fn view(exchanges: &[ExchangeView]) -> View<'_> {
         exchanges,
         signals: &[],
         limits: None,
+        daily_loss_remaining_usd: None,
         stop: None,
         handed_over: None,
     }
@@ -256,6 +257,13 @@ fn every_call_crosses_the_wire_and_back_unchanged() {
     let (exchanges, signals) = (exchanges(), signals());
     let shown = View {
         signals: &signals,
+        limits: Some(LimitsInForce {
+            max_position: d("2.5"),
+            daily_loss_usd: d("50"),
+            stale_secs: Some(30),
+            max_notional_usd: Some(d("500")),
+        }),
+        daily_loss_remaining_usd: Some(d("37.5")),
         handed_over: Some(Handover {
             from: "simple-mm".into(),
             position: d("0.5"),
