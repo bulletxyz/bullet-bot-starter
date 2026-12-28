@@ -24,6 +24,7 @@ fn the_sole_market_is_the_one_market_on_its_venue() {
             exchanges,
             signals: &[],
             limits: None,
+            daily_loss_remaining_usd: None,
             stop: None,
             handed_over: None,
         };
@@ -56,6 +57,7 @@ fn a_signal_is_read_by_name_and_absent_until_it_has_a_value() {
         exchanges: &[],
         signals: &signals,
         limits: None,
+        daily_loss_remaining_usd: None,
         stop: None,
         handed_over: None,
     };
@@ -65,4 +67,25 @@ fn a_signal_is_read_by_name_and_absent_until_it_has_a_value() {
     }
     let none = View { signals: &[], ..view };
     assert_eq!(none.signal("cpi"), None);
+}
+
+#[test]
+fn view_exposes_limits_and_daily_loss_remaining_usd() {
+    let limits = LimitsInForce {
+        max_position: Decimal::TWO,
+        daily_loss_usd: Decimal::TEN,
+        stale_secs: Some(30),
+        max_notional_usd: Some(Decimal::ONE_HUNDRED),
+    };
+    let view = View {
+        now_ms: 0,
+        exchanges: &[],
+        signals: &[],
+        limits: Some(limits.clone()),
+        daily_loss_remaining_usd: Some(Decimal::from(7)),
+        stop: None,
+        handed_over: None,
+    };
+    assert_eq!(view.limits(), Some(&limits));
+    assert_eq!(view.daily_loss_remaining_usd(), Some(Decimal::from(7)));
 }

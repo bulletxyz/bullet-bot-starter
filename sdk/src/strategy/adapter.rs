@@ -278,9 +278,13 @@ pub struct View<'a> {
     /// ([`Descriptor::signals`](crate::Descriptor)), in declaration order; a name with no value yet
     /// is absent. Empty for a strategy that declares none.
     pub signals: &'a [SignalValue],
-    /// The hard limits the host holds the order path to (native only; `None` for a plugin), live:
-    /// a paper run leaves it `None`, so a paper cap nobody chose refuses no plan.
+    /// The hard limits the host holds the order path to (carried across `bb:strategy@0.8.0` for
+    /// live plugins too; a paper run leaves it `None`, so a paper cap nobody chose refuses no
+    /// plan).
     pub limits: Option<LimitsInForce>,
+    /// Remaining daily loss headroom in USD before the host daily-loss stop trips (`None` when the
+    /// daily loss stop or today's P&L is unavailable, or on paper).
+    pub daily_loss_remaining_usd: Option<Decimal>,
     /// The host's own stop, typed (native only; `None` for a plugin): what `path_stop` says in
     /// words, so a strategy can tell a daily loss stop from a pause.
     pub stop: Option<&'a StopReason>,
@@ -316,6 +320,18 @@ impl View<'_> {
     #[must_use]
     pub fn signal(&self, name: &str) -> Option<&SignalValue> {
         self.signals.iter().find(|s| s.name == name)
+    }
+
+    /// The hard limits the host enforces on the order path, when live limits are in force.
+    #[must_use]
+    pub const fn limits(&self) -> Option<&LimitsInForce> {
+        self.limits.as_ref()
+    }
+
+    /// Remaining daily loss headroom in USD before the host daily-loss stop trips.
+    #[must_use]
+    pub const fn daily_loss_remaining_usd(&self) -> Option<Decimal> {
+        self.daily_loss_remaining_usd
     }
 
     /// Handed-over position metadata when started as part of a signal tree branch switch.

@@ -1,6 +1,6 @@
 //! The guest SDK for bullet-bots strategies. A strategy implements [`StrategyAdapter`] (data in,
 //! intents out), [`FromSettings`] and [`Describe`], and `export_strategy!(MyStrategy)` makes the
-//! crate a `bb:strategy@0.7.0` component when it is built for `wasm32-wasip2` (`crate-type =
+//! crate a `bb:strategy@0.8.0` component when it is built for `wasm32-wasip2` (`crate-type =
 //! ["cdylib", "rlib"]`). The same code runs natively in its own tests.
 //!
 //! Pure: no tokio, no I/O, no clock. This is the one port: the bot's own built-in strategies run on
@@ -68,7 +68,7 @@ pub use types::{
 };
 
 /// The version of the `bb:strategy` world this SDK builds components for.
-pub const WORLD_VERSION: &str = "0.7.0";
+pub const WORLD_VERSION: &str = "0.8.0";
 
 /// The world's generated bindings (wit-bindgen over `wit/strategy.wit`).
 #[doc(hidden)]
