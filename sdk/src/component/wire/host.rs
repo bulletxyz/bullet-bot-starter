@@ -193,6 +193,13 @@ pub(crate) fn view(view: &View<'_>) -> w::View {
                 stale: s.stale,
             })
             .collect(),
+        limits: view.limits.as_ref().map(|l| w::LimitsInForce {
+            max_position: dec(l.max_position),
+            daily_loss_usd: dec(l.daily_loss_usd),
+            stale_secs: l.stale_secs,
+            max_notional_usd: l.max_notional_usd.map(dec),
+        }),
+        daily_loss_remaining_usd: view.daily_loss_remaining_usd.map(dec),
         handed_over: view.handed_over.as_ref().map(|h| w::Handover {
             from: h.from.clone(),
             position: dec(h.position),

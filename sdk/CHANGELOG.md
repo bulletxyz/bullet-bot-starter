@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Breaking** (crate 0.9.0; WIT world bumped to `bb:strategy@0.8.0`):
+  - Add `limits-in-force`, `view.limits`, and `view.daily-loss-remaining-usd` to `bb:strategy@0.8.0`
+    so live WASM plugins can inspect host-enforced limits and remaining daily-loss headroom.
+  - Add `View::daily_loss_remaining_usd`, `View::limits()`, and `View::daily_loss_remaining_usd()`
+    accessors (plus `testing::Market::{daily_loss_remaining_usd, with_limits, with_daily_loss_remaining_usd}`).
 - **Breaking** (crate 0.8.0; the WIT world stays `bb:strategy@0.7.0`, so built plugins still load):
   `PersistedStops` has a new field `day_read_ms`, when the read of `day_equity` returned. A saved file without it
   loads as before, and it is written only when set.

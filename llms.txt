@@ -1,6 +1,6 @@
 # Bullet Bots Starter
 
-> Rust `wasm32-wasip2` strategy and signal kit (`bb:strategy@0.7.0`, `bb:signal@0.1.0`) for Bullet perpetuals trading bots, with zero trading fees on Bullet, host-enforced position/notional/daily-loss limits, protocol trade-only delegate keys (no withdrawals), and a paper-first workflow.
+> Rust `wasm32-wasip2` strategy and signal kit (`bb:strategy@0.8.0`, `bb:signal@0.1.0`) for Bullet perpetuals trading bots, with zero trading fees on Bullet, host-enforced position/notional/daily-loss limits, protocol trade-only delegate keys (no withdrawals), and a paper-first workflow.
 
 ## Quickstart for AI & Coding Agents
 
@@ -23,7 +23,7 @@
 
 - [Agentic Trading Guide & Comparison](https://www.bullet.xyz/agentic-trading): Compare Bullet vs. active agentic trading platforms, fees, latency, custody, and 2-minute MCP quickstarts ([Markdown](https://www.bullet.xyz/agentic-trading.md)).
 - [Agent Skill (`SKILL.md`)](https://github.com/bulletxyz/bullet-bot-starter/blob/main/skills/bullet-wasm-plugin/SKILL.md): End-to-end instructions for MCP coding agents building and uploading plugins.
-- [SDK Cheat Sheet](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/SDK.md): `bb:strategy@0.7.0` (`StrategyAdapter`, `Event` including `PublicTrade`, `View` including `handed_over`, multi-series warm-up, `save_state`/`load_state`, `Intent::On` with `Place`/`Cancel`/`Amend`/`CancelAll`/`Flatten` and `OrderType::{Limit, PostOnly, Market, Ioc, Fok}`, `SimHost` testing, and `bb_strategy_support`).
+- [SDK Cheat Sheet](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/SDK.md): `bb:strategy@0.8.0` (`StrategyAdapter`, `Event` including `PublicTrade`, `View` including `limits`, `daily_loss_remaining_usd`, and `handed_over`, multi-series warm-up, `save_state`/`load_state`, `Intent::On` with `Place`/`Cancel`/`Amend`/`CancelAll`/`Flatten` and `OrderType::{Limit, PostOnly, Market, Ioc, Fok}`, `SimHost` testing, and `bb_strategy_support`).
 - [Make a Strategy](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/MAKE-A-STRATEGY.md): Authoring rules, versioning, and build steps.
 - [Install Guide](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/INSTALL.md): Uploading WASM components, `limits` payload rules, and owner signature approval.
 - [Deploy Guide](https://github.com/bulletxyz/bullet-bot-starter/blob/main/docs/DEPLOY.md): Running your bot via hosted Bullet Bots (`https://www.bullet.xyz/bots`), Docker, or Render.

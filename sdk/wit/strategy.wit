@@ -24,7 +24,9 @@
 /// (`descriptor.public-trades`, `market-event-kind::public-trade`), signal-tree handover
 /// (`descriptor.takes-position`, `view.handed-over`), multi-series/per-symbol warm-up (`histories`,
 /// `warm-up-for`), and bounded plugin state persistence (`save-state`, `load-state`).
-package bb:strategy@0.7.0;
+/// 0.8.0 added host-enforced limits and daily-loss headroom to the view (`limits-in-force`,
+/// `view.limits`, `view.daily-loss-remaining-usd`).
+package bb:strategy@0.8.0;
 
 /// The strategy: StrategyAdapter's calls, plus `init` (build it from its settings), with the data the
 /// host and the strategy exchange.
@@ -248,6 +250,15 @@ interface adapter {
         avg-entry: decimal,
     }
 
+    /// The hard limits the host enforces on the order path (`none` on paper when no live limits
+    /// are in force).
+    record limits-in-force {
+        max-position: decimal,
+        daily-loss-usd: decimal,
+        stale-secs: option<u64>,
+        max-notional-usd: option<decimal>,
+    }
+
     /// What the host shows the strategy on every call.
     record view {
         /// The bot's clock, Unix milliseconds.
@@ -257,6 +268,12 @@ interface adapter {
         /// The latest value of each signal the strategy declared, in declaration order; a name with
         /// no value yet is absent.
         signals: list<signal-value>,
+        /// The hard limits the host enforces on the order path (`none` on paper when no live
+        /// limits are in force).
+        limits: option<limits-in-force>,
+        /// Remaining daily loss headroom in USD before the host daily-loss stop trips (`none` when
+        /// daily loss stop or today's P&L is unavailable, or on paper).
+        daily-loss-remaining-usd: option<decimal>,
         /// Position handed over at start by a signal tree when `descriptor.takes-position` is true.
         handed-over: option<handover>,
     }
