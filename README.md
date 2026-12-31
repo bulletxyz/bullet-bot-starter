@@ -1,5 +1,7 @@
 # Bullet Bots Starter
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-bulletxyz-bullet-bot-starter-0dcb3370/badge.svg)](https://www.tensorblock.co/mcp/servers/github-bulletxyz-bullet-bot-starter-0dcb3370)
+
 Agentic trading on [Bullet](https://www.bullet.xyz) perpetuals: run your own bots from Claude,
 ChatGPT, Codex, Cursor, Antigravity, Grok, or any MCP client — and build custom WASM strategies for
 them.
